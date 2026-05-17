@@ -2005,23 +2005,62 @@ class _TimeSlotSheetState extends State<_TimeSlotSheet> {
                   ),
                 ),
                 const SizedBox(height: 4),
+                // 予約時間が未指定なら picker を出さず、明示的な「指定する」CTA を出す。
+                // CupertinoDatePicker は wheel 位置が内部で保持され、解除しても
+                // 視覚的に「指定中のまま」に見える + 再スクロールで値が戻ってしまうため、
+                // 未指定状態を別 UI で扱うのが安全（解除が確実に伝わる）。
                 Expanded(
-                  child: CupertinoDatePicker(
-                    mode: CupertinoDatePickerMode.time,
-                    initialDateTime: DateTime(
-                      2024,
-                      1,
-                      1,
-                      _meetingTime?.hour ?? 19,
-                      _meetingTime?.minute ?? 0,
-                    ),
-                    minuteInterval: 15,
-                    use24hFormat: true,
-                    onDateTimeChanged: (dt) => setState(
-                      () => _meetingTime =
-                          TimeOfDay(hour: dt.hour, minute: dt.minute),
-                    ),
-                  ),
+                  child: _meetingTime == null
+                      ? Center(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(
+                                '予約時間は未指定',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              TextButton(
+                                onPressed: () => setState(() =>
+                                    _meetingTime =
+                                        const TimeOfDay(hour: 19, minute: 0)),
+                                style: TextButton.styleFrom(
+                                  foregroundColor: AppColors.primary,
+                                ),
+                                child: const Text(
+                                  '予約時間を指定する',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        )
+                      : CupertinoDatePicker(
+                          // ValueKey で _meetingTime が変わるたび picker を再構築。
+                          // null→TimeOfDay の遷移で wheel が確実に初期化される。
+                          key: ValueKey(
+                              'time_${_meetingTime?.hour}_${_meetingTime?.minute}'),
+                          mode: CupertinoDatePickerMode.time,
+                          initialDateTime: DateTime(
+                            2024,
+                            1,
+                            1,
+                            _meetingTime?.hour ?? 19,
+                            _meetingTime?.minute ?? 0,
+                          ),
+                          minuteInterval: 15,
+                          use24hFormat: true,
+                          onDateTimeChanged: (dt) => setState(
+                            () => _meetingTime = TimeOfDay(
+                                hour: dt.hour, minute: dt.minute),
+                          ),
+                        ),
                 ),
               ],
             ),

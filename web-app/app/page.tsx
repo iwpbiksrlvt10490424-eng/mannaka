@@ -106,6 +106,20 @@ export default function HomePage() {
         </section>
 
         <footer className="bg-white px-5 py-8 border-t border-gray-100 text-center text-sm text-muted">
+          <nav className="flex flex-wrap justify-center gap-x-6 gap-y-2 mb-4">
+            <Link href="/about" className="hover:text-primary">
+              Aimachi について
+            </Link>
+            <Link href="/privacy" className="hover:text-primary">
+              プライバシーポリシー
+            </Link>
+            <Link href="/terms" className="hover:text-primary">
+              利用規約
+            </Link>
+            <Link href="/contact" className="hover:text-primary">
+              お問い合わせ
+            </Link>
+          </nav>
           <p>© 2026 Aimachi</p>
         </footer>
       </main>

@@ -1,18 +1,40 @@
 import type { MetadataRoute } from 'next';
 
 const SITE_URL =
-  process.env.NEXT_PUBLIC_SITE_URL ?? 'https://aimachi.app';
+  process.env.NEXT_PUBLIC_SITE_URL ?? 'https://app.aimachi.jp';
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const now = new Date();
-  // 現状は単一ページ（トップに全機能統合済）。
-  // 駅別 LP は廃止（ネイティブに無い機能を Web だけで出さない方針）。
   return [
     {
       url: SITE_URL,
       lastModified: now,
       changeFrequency: 'weekly',
       priority: 1,
+    },
+    {
+      url: `${SITE_URL}/about`,
+      lastModified: now,
+      changeFrequency: 'monthly',
+      priority: 0.7,
+    },
+    {
+      url: `${SITE_URL}/privacy`,
+      lastModified: now,
+      changeFrequency: 'yearly',
+      priority: 0.3,
+    },
+    {
+      url: `${SITE_URL}/terms`,
+      lastModified: now,
+      changeFrequency: 'yearly',
+      priority: 0.3,
+    },
+    {
+      url: `${SITE_URL}/contact`,
+      lastModified: now,
+      changeFrequency: 'yearly',
+      priority: 0.5,
     },
   ];
 }

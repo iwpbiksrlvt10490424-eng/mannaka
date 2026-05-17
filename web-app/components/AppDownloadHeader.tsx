@@ -8,7 +8,8 @@ const APP_STORE_URL =
 
 /**
  * 画面最上部のスティッキーヘッダ。
- * Aimachi ブランド + Apple 公式バッジ風の DL CTA を常時表示。
+ * Aimachi ブランド + 中央のキャッチコピー + App Store DL バッジを並べる。
+ * モバイルでは中央コピーは隠す（横幅都合）。
  */
 export default function AppDownloadHeader() {
   return (
@@ -30,6 +31,21 @@ export default function AppDownloadHeader() {
             </span>
           </div>
         </Link>
+
+        {/* 中央のキャッチコピー — md 以上で表示、アプリ DL の意図を伝える */}
+        <a
+          href={APP_STORE_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="hidden md:flex items-center gap-2 text-sm text-ink font-bold hover:text-primary transition-colors"
+        >
+          <span aria-hidden>📱</span>
+          <span>
+            毎日の集まりを、
+            <span className="text-primary">アプリ版でもっとラクに</span>
+          </span>
+        </a>
+
         <AppStoreBadge href={APP_STORE_URL} size="sm" />
       </div>
     </header>

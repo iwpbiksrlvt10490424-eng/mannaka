@@ -81,12 +81,12 @@ export default function HomePage() {
         <section className="bg-ink text-white px-5 py-16">
           <div className="max-w-3xl mx-auto text-center">
             <p className="inline-block px-3 py-1 bg-white/10 text-white/90 rounded-full text-xs font-bold tracking-wider mb-4">
-              今すぐ DL、日常で使える
+              iOS アプリで日常使い
             </p>
             <h2 className="text-2xl sm:text-3xl font-extrabold mb-4 leading-snug">
-              Aimachi をダウンロードして、
+              毎月の集合場所探しを、
               <br className="hidden md:inline" />
-              毎月の集合場所を 3 秒で決めよう
+              Aimachi に任せませんか
             </h2>
             <p className="text-white/80 text-sm mb-8 leading-relaxed">
               グループ保存・履歴・LINE 共有・通知など、

@@ -37,13 +37,10 @@ export default function AppDownloadHeader() {
           href={APP_STORE_URL}
           target="_blank"
           rel="noopener noreferrer"
-          className="hidden md:flex items-center gap-2 text-sm text-ink font-bold hover:text-primary transition-colors"
+          className="hidden md:flex items-center text-lg text-ink font-extrabold hover:text-primary transition-colors leading-tight"
         >
-          <span aria-hidden>📱</span>
-          <span>
-            毎日の集まりを、
-            <span className="text-primary">アプリ版でもっとラクに</span>
-          </span>
+          毎日の集まりを、
+          <span className="text-primary">アプリ版でもっとラクに</span>
         </a>
 
         <AppStoreBadge href={APP_STORE_URL} size="sm" />

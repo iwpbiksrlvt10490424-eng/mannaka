@@ -1,8 +1,10 @@
 import Link from 'next/link';
-import { majorStations } from '@/lib/stations';
 import AppDownloadHeader from '@/components/AppDownloadHeader';
-import PhoneMockup from '@/components/PhoneMockup';
+import AppInstallFloater from '@/components/AppInstallFloater';
 import MidpointSearch from '@/components/MidpointSearch';
+
+const APP_STORE_URL =
+  'https://apps.apple.com/jp/app/aimachi/id6761008332';
 
 export const metadata = {
   title: 'Aimachi — みんなの中間地点で食事のお店を探す',
@@ -11,50 +13,34 @@ export const metadata = {
 };
 
 export default function HomePage() {
-  const majors = majorStations();
-
   return (
     <>
       <AppDownloadHeader />
 
       <main className="bg-gray-50 min-h-screen">
-        {/* ヒーロー: 価値訴求 + アプリプレビュー */}
-        <section className="bg-gradient-to-b from-primary-light/60 to-gray-50 px-5 pt-10 pb-8">
-          <div className="max-w-5xl mx-auto grid md:grid-cols-2 gap-8 items-center">
-            <div>
-              <p className="inline-block px-3 py-1 bg-white border border-primary/20 text-primary rounded-full text-xs font-bold mb-4">
-                中間地点 + 食事のお店検索
-              </p>
-              <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold text-ink leading-tight tracking-tight">
-                みんなの<span className="text-primary">真ん中の駅</span>で、
-                <br />
-                食事のお店を探そう
-              </h1>
-              <p className="mt-5 text-sm sm:text-base text-muted leading-relaxed">
-                参加者の出発駅を入れるだけ。全員の移動時間が公平になる
-                <strong className="text-ink">中間地点</strong>
-                と、その周辺のおすすめ
-                <strong className="text-ink">食事のお店</strong>
-                をその場で提案します。
-              </p>
-              <div className="mt-6 flex flex-wrap gap-3 items-center">
-                <a
-                  href="https://apps.apple.com/jp/app/aimachi/"
-                  className="inline-flex items-center gap-2 px-5 py-3 bg-ink text-white rounded-full font-bold text-sm hover:bg-black"
-                >
-                  iOS アプリ版でもっと便利に
-                </a>
-                <span className="text-xs text-muted">完全無料・登録不要</span>
-              </div>
-            </div>
-            <div className="flex justify-center md:justify-end">
-              <PhoneMockup className="w-[220px] sm:w-[260px] drop-shadow-2xl" />
-            </div>
+        {/* ヒーロー: 価値訴求のみ（モックアップ画像は撤去、内容で勝負） */}
+        <section className="bg-gradient-to-b from-primary-light/60 to-gray-50 px-5 pt-10 pb-6">
+          <div className="max-w-3xl mx-auto text-center">
+            <p className="inline-block px-3 py-1 bg-white border border-primary/20 text-primary rounded-full text-xs font-bold mb-4">
+              中間地点 + 食事のお店検索
+            </p>
+            <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold text-ink leading-tight tracking-tight">
+              みんなの<span className="text-primary">真ん中の駅</span>で、
+              <br />
+              食事のお店を探そう
+            </h1>
+            <p className="mt-5 text-sm sm:text-base text-muted leading-relaxed">
+              参加者の出発駅を入れるだけ。全員の移動時間が公平になる
+              <strong className="text-ink">中間地点</strong>
+              と、その周辺のおすすめ
+              <strong className="text-ink">食事のお店</strong>
+              をその場で提案します。
+            </p>
           </div>
         </section>
 
         {/* 検索（インライン、画面遷移なし） */}
-        <section id="search" className="px-5 py-8">
+        <section id="search" className="px-5 py-6">
           <div className="max-w-3xl mx-auto">
             <MidpointSearch />
           </div>
@@ -86,29 +72,6 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* 駅別 LP リンク（内部リンクで SEO 強化） */}
-        <section className="bg-primary-light/20 px-5 py-14">
-          <div className="max-w-4xl mx-auto">
-            <h2 className="text-xl sm:text-2xl font-extrabold text-center text-ink mb-2">
-              駅から集まりやすい場所を探す
-            </h2>
-            <p className="text-center text-sm text-muted mb-8">
-              人気の駅から「集まりやすい中間地点」をすぐ確認
-            </p>
-            <div className="flex flex-wrap justify-center gap-2">
-              {majors.map((s) => (
-                <Link
-                  key={s.name}
-                  href={`/stations/${encodeURIComponent(s.name)}`}
-                  className="inline-block px-4 py-2 bg-white text-ink border border-gray-200 rounded-full text-sm font-medium hover:border-primary hover:text-primary transition-colors"
-                >
-                  {s.name}駅
-                </Link>
-              ))}
-            </div>
-          </div>
-        </section>
-
         {/* App Store DL CTA（フッター上の最終誘導）*/}
         <section className="bg-ink text-white px-5 py-14">
           <div className="max-w-3xl mx-auto text-center">
@@ -121,7 +84,9 @@ export default function HomePage() {
               ネイティブアプリでさらに便利な機能が使えます。
             </p>
             <a
-              href="https://apps.apple.com/jp/app/aimachi/"
+              href={APP_STORE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
               className="inline-flex items-center gap-2 px-6 py-3 bg-white text-ink font-bold rounded-full hover:bg-gray-100"
             >
               App Store で開く
@@ -131,16 +96,11 @@ export default function HomePage() {
 
         <footer className="bg-white px-5 py-8 border-t border-gray-100 text-center text-sm text-muted">
           <p>© 2026 Aimachi</p>
-          <p className="mt-2 space-x-3">
-            <Link href="/privacy" className="underline hover:text-ink">
-              プライバシーポリシー
-            </Link>
-            <Link href="/terms" className="underline hover:text-ink">
-              利用規約
-            </Link>
-          </p>
         </footer>
       </main>
+
+      {/* 左下に常時表示するアプリ DL CTA（バツで消せる） */}
+      <AppInstallFloater />
     </>
   );
 }

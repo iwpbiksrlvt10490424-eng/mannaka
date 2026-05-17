@@ -16,8 +16,17 @@ export default function StationPicker({
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
 
+  // 候補: 前方一致 > 部分一致 の順で並べ替え、最大 30 件
   const suggestions = query
-    ? STATIONS.filter((s) => s.name.includes(query)).slice(0, 8)
+    ? (() => {
+        const q = query.trim();
+        if (!q) return [];
+        const prefix = STATIONS.filter((s) => s.name.startsWith(q));
+        const contain = STATIONS.filter(
+          (s) => !s.name.startsWith(q) && s.name.includes(q),
+        );
+        return [...prefix, ...contain].slice(0, 30);
+      })()
     : [];
 
   return (

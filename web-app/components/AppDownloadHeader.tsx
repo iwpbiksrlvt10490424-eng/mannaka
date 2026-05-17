@@ -11,15 +11,20 @@ export default function AppDownloadHeader() {
     <header className="sticky top-0 z-40 bg-white/90 backdrop-blur border-b border-gray-100">
       <div className="max-w-5xl mx-auto px-4 py-2.5 flex items-center justify-between gap-3">
         <Link href="/" className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center text-white font-extrabold text-sm">
-            A
-          </div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/aimachi-icon.png"
+            alt="Aimachi"
+            className="w-8 h-8 rounded-lg"
+          />
           <span className="font-extrabold text-ink text-base sm:text-lg">
             Aimachi
           </span>
         </Link>
         <a
-          href="https://apps.apple.com/jp/app/aimachi/"
+          href="https://apps.apple.com/jp/app/aimachi/id6761008332"
+          target="_blank"
+          rel="noopener noreferrer"
           className="inline-flex items-center gap-2 px-4 py-2 bg-ink text-white rounded-full text-xs sm:text-sm font-bold hover:bg-black transition-colors"
         >
           <svg

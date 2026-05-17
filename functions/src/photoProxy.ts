@@ -19,13 +19,13 @@ const ALLOWED_ORIGINS = [
   'https://www.aimachi.app',
   'http://localhost:3000',
 ];
+const ALLOWED_SUFFIXES = ['.aimachi.app', '.vercel.app'];
 
 const corsHandler = cors({
   origin: (origin: string | undefined, cb: (err: Error | null, allow?: boolean) => void) => {
     if (!origin) return cb(null, true);
-    if (ALLOWED_ORIGINS.includes(origin) || origin.endsWith('.aimachi.app')) {
-      return cb(null, true);
-    }
+    if (ALLOWED_ORIGINS.includes(origin)) return cb(null, true);
+    if (ALLOWED_SUFFIXES.some((s) => origin.endsWith(s))) return cb(null, true);
     return cb(new Error('CORS: origin not allowed'));
   },
 });

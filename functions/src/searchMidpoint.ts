@@ -36,12 +36,14 @@ const ALLOWED_ORIGINS = [
   'http://localhost:3000', // dev
 ];
 
+// 許可する追加ドメインのサフィックス（preview 用 Vercel デプロイにも対応）
+const ALLOWED_SUFFIXES = ['.aimachi.app', '.vercel.app'];
+
 const corsHandler = cors({
   origin: (origin: string | undefined, cb: (err: Error | null, allow?: boolean) => void) => {
     if (!origin) return cb(null, true); // mobile native (no Origin header)
-    if (ALLOWED_ORIGINS.includes(origin) || origin.endsWith('.aimachi.app')) {
-      return cb(null, true);
-    }
+    if (ALLOWED_ORIGINS.includes(origin)) return cb(null, true);
+    if (ALLOWED_SUFFIXES.some((s) => origin.endsWith(s))) return cb(null, true);
     return cb(new Error('CORS: origin not allowed'));
   },
   credentials: false,

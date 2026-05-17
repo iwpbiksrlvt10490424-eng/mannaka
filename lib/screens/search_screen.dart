@@ -879,23 +879,47 @@ class _ParticipantRowState extends State<_ParticipantRow> {
                               ),
                             ),
                           ),
-                        const SizedBox(width: 4),
-                        GestureDetector(
-                          onTap: widget.onStationTap,
-                          child: const Row(
-                            children: [
-                              Icon(Icons.directions_subway_rounded,
-                                  size: 18, color: AppColors.primary),
-                              SizedBox(width: 4),
-                              Text(
-                                '最寄り駅',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.primary,
-                                ),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: GestureDetector(
+                            onTap: widget.onStationTap,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 14, vertical: 12),
+                              decoration: BoxDecoration(
+                                color: AppColors.primary,
+                                borderRadius: BorderRadius.circular(12),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: AppColors.primary
+                                        .withValues(alpha: 0.25),
+                                    blurRadius: 6,
+                                    offset: const Offset(0, 2),
+                                  ),
+                                ],
                               ),
-                            ],
+                              child: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.directions_subway_rounded,
+                                      size: 20, color: Colors.white),
+                                  SizedBox(width: 6),
+                                  Flexible(
+                                    child: Text(
+                                      '最寄り駅を入力',
+                                      style: TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w800,
+                                        color: Colors.white,
+                                        letterSpacing: -0.2,
+                                      ),
+                                      overflow: TextOverflow.ellipsis,
+                                      maxLines: 1,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
                           ),
                         ),
                       ],

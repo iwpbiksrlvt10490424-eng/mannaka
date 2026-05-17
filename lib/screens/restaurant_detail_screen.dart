@@ -706,38 +706,23 @@ class _ReserveButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // ボタン文言: 「予約する」だとアプリ内予約と誤解される可能性があるため
-    // 外部サイト（Hotpepper）に遷移する実態を文言で明示する。
     return Tooltip(
       message: '予約ページへ進む',
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SizedBox(
-            width: double.infinity,
-            height: 52,
-            child: ElevatedButton(
-              onPressed: onPressed,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: Colors.white,
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14)),
-              ),
-              child: const Text('予約ページへ進む',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-            ),
+      child: SizedBox(
+        width: double.infinity,
+        height: 52,
+        child: ElevatedButton(
+          onPressed: onPressed,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppColors.primary,
+            foregroundColor: Colors.white,
+            elevation: 0,
+            shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14)),
           ),
-          const SizedBox(height: 6),
-          Text(
-            '外部の予約サイトを開きます',
-            style: TextStyle(
-              fontSize: 11,
-              color: AppColors.textSecondary,
-            ),
-          ),
-        ],
+          child: const Text('予約ページへ進む',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+        ),
       ),
     );
   }

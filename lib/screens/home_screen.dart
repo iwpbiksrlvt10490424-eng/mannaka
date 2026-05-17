@@ -592,24 +592,39 @@ class _NearbyRecommendationState extends ConsumerState<_NearbyRecommendation> {
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 20),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
           decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: const Color(0xFFE5E7EB)),
+            color: AppColors.primaryLight,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: AppColors.primaryBorder),
           ),
           child: Row(
             children: [
               const Icon(Icons.location_on_outlined,
-                  size: 18, color: AppColors.textSecondary),
-              const SizedBox(width: 8),
+                  size: 22, color: AppColors.primary),
+              const SizedBox(width: 10),
               Expanded(
-                child: Text(
-                  '位置情報を ON にすると、現在地のおすすめが表示されます',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: AppColors.textSecondary,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: const [
+                    Text(
+                      '位置情報を ON にしてください',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                    SizedBox(height: 2),
+                    Text(
+                      '周辺のおすすめのお店を地図とリストで表示します',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: AppColors.textSecondary,
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],

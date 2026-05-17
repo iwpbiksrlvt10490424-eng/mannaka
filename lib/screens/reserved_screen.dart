@@ -66,7 +66,7 @@ class _ReservedScreenState extends ConsumerState<ReservedScreen> {
           const Text('予定のお店はまだありません',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
           const SizedBox(height: 8),
-          Text('予約したお店をここに保存できます。\n予約は外部の予約サイトで行います。',
+          Text('予約したお店をここに保存できます。',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 13, color: Colors.grey.shade600, height: 1.5)),
         ],

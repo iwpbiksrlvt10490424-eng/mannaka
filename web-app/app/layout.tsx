@@ -47,6 +47,9 @@ export const metadata: Metadata = {
   alternates: {
     canonical: SITE_URL,
   },
+  verification: {
+    google: '6N6hH6IncpTDwvpyyyVZF0eY4NABhhF4rkXgmsIrKII',
+  },
   // iOS Safari の Smart App Banner（App Store 公開済みなので有効）
   appleWebApp: {
     title: 'Aimachi',

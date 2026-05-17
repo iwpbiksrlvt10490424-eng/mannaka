@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import AppDownloadHeader from '@/components/AppDownloadHeader';
 import AppInstallFloater from '@/components/AppInstallFloater';
+import AppStoreBadge from '@/components/AppStoreBadge';
 import MidpointSearch from '@/components/MidpointSearch';
 import PersonaCases from '@/components/PersonaCases';
 
@@ -77,24 +78,24 @@ export default function HomePage() {
         <PersonaCases />
 
         {/* App Store DL CTA（フッター上の最終誘導）*/}
-        <section className="bg-ink text-white px-5 py-14">
+        <section className="bg-ink text-white px-5 py-16">
           <div className="max-w-3xl mx-auto text-center">
-            <h2 className="text-xl sm:text-2xl font-extrabold mb-3">
-              もっと便利に使うなら iOS アプリ
+            <p className="inline-block px-3 py-1 bg-white/10 text-white/90 rounded-full text-xs font-bold tracking-wider mb-4">
+              今すぐ DL、日常で使える
+            </p>
+            <h2 className="text-2xl sm:text-3xl font-extrabold mb-4 leading-snug">
+              Aimachi をダウンロードして、
+              <br className="hidden md:inline" />
+              毎月の集合場所を 3 秒で決めよう
             </h2>
-            <p className="text-white/80 text-sm mb-6 leading-relaxed">
+            <p className="text-white/80 text-sm mb-8 leading-relaxed">
               グループ保存・履歴・LINE 共有・通知など、
               <br className="hidden md:inline" />
-              ネイティブアプリでさらに便利な機能が使えます。
+              iOS アプリ版でさらに便利に使えます。
             </p>
-            <a
-              href={APP_STORE_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 px-6 py-3 bg-white text-ink font-bold rounded-full hover:bg-gray-100"
-            >
-              App Store で開く
-            </a>
+            <div className="flex justify-center">
+              <AppStoreBadge href={APP_STORE_URL} size="lg" variant="light" />
+            </div>
           </div>
         </section>
 

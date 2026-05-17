@@ -1,9 +1,14 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import StationPicker from './StationPicker';
 import RestaurantCard from './RestaurantCard';
 import { searchMidpoint } from '@/lib/api';
+import {
+  computeCentroid,
+  nearestMajorStation,
+  nearestStation,
+} from '@/lib/midpoint';
 import type { Station, SearchResponse } from '@/lib/types';
 
 interface Participant {
@@ -21,35 +26,60 @@ const CATEGORIES = [
   '韓国料理',
 ];
 
+type Mode = 'midpoint' | 'major';
 const AUTO_SEARCH_DEBOUNCE_MS = 800;
 
 export default function MidpointSearch() {
   const [participants, setParticipants] = useState<Participant[]>([
     { station: null, name: '' },
     { station: null, name: '' },
+    { station: null, name: '' },
   ]);
+  const [mode, setMode] = useState<Mode>('midpoint');
   const [category, setCategory] = useState<string | null>(null);
   const [privateRoom, setPrivateRoom] = useState(false);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<SearchResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  // 直近の検索ペイロードを覚えて重複呼出を防ぐ
   const lastKeyRef = useRef<string>('');
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const filledStations = participants.filter((p) => p.station !== null);
   const canSearch = filledStations.length >= 2;
 
-  // 自動検索: 駅が 2 つ以上揃ったらデバウンスして呼ぶ。
-  // ネイティブアプリの「探す」体験に近づける（明示ボタン依存にしない）。
+  // クライアント側で中間地点 → モードに応じた検索中心を決める
+  const searchCenter = useMemo(() => {
+    if (!canSearch) return null;
+    const coords = filledStations.map((p) => ({
+      lat: p.station!.lat,
+      lng: p.station!.lng,
+    }));
+    const centroid = computeCentroid(coords);
+    if (!centroid) return null;
+    if (mode === 'major') {
+      const major = nearestMajorStation(centroid);
+      if (major) {
+        return { lat: major.lat, lng: major.lng, label: `${major.name}駅` };
+      }
+    }
+    // 中間地点モード: 重心に最も近い駅名を仮ラベルとして使う
+    const near = nearestStation(centroid);
+    return {
+      lat: centroid.lat,
+      lng: centroid.lng,
+      label: near ? `${near.name}駅 付近` : '中間地点',
+    };
+  }, [filledStations, mode, canSearch]);
+
   useEffect(() => {
-    if (!canSearch) {
+    if (!canSearch || !searchCenter) {
       if (debounceRef.current) clearTimeout(debounceRef.current);
       return;
     }
     const key = JSON.stringify({
-      p: participants.map((p) => p.station?.name ?? ''),
+      lat: searchCenter.lat.toFixed(4),
+      lng: searchCenter.lng.toFixed(4),
       c: category,
       pr: privateRoom,
     });
@@ -63,7 +93,7 @@ export default function MidpointSearch() {
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [participants, category, privateRoom, canSearch]);
+  }, [searchCenter, category, privateRoom, canSearch]);
 
   const setStationAt = (idx: number, s: Station | null) => {
     setParticipants((prev) =>
@@ -88,15 +118,15 @@ export default function MidpointSearch() {
   };
 
   const runSearch = async () => {
+    if (!searchCenter) return;
     setLoading(true);
     setError(null);
     try {
-      const coords = filledStations.map((p) => ({
-        lat: p.station!.lat,
-        lng: p.station!.lng,
-      }));
+      // searchCenter を「1 名参加者」として送ることで、API 側はその座標を
+      // そのまま使う（API 側で centroid 計算 = 単一点なら自身）。
+      // モード切替（中間/主要駅）の差はクライアントで吸収。
       const res = await searchMidpoint({
-        participants: coords,
+        participants: [{ lat: searchCenter.lat, lng: searchCenter.lng }],
         category: category ?? undefined,
         hasPrivateRoom: privateRoom,
       });
@@ -108,18 +138,12 @@ export default function MidpointSearch() {
     }
   };
 
-  // 集合場所の「駅名らしき表示」: 中心座標に最も近い参加者駅を仮の駅名として出す。
-  // 本物の駅マッチは Cloud Functions に持たせる余地あり（Phase 3）。
-  const meetingPointLabel = result
-    ? nearestStationName(result.centroid.lat, result.centroid.lng, participants)
-    : null;
-
   return (
     <div className="space-y-6">
       {/* 参加者入力カード */}
       <div className="bg-white border border-gray-100 rounded-2xl p-5 shadow-sm">
         <h2 className="text-sm font-bold text-muted mb-3">
-          参加者の最寄り駅を入れてください
+          参加者の最寄り駅を入れてください（2〜10 人）
         </h2>
         <div className="space-y-3">
           {participants.map((p, i) => (
@@ -161,6 +185,25 @@ export default function MidpointSearch() {
           </button>
         </div>
 
+        {/* 集合場所の選び方（ネイティブと同じ 2 モード） */}
+        <div className="mt-5">
+          <p className="text-xs font-bold text-muted mb-2">集合場所の選び方</p>
+          <div className="grid grid-cols-2 gap-2">
+            <ModeButton
+              active={mode === 'midpoint'}
+              onClick={() => setMode('midpoint')}
+              title="移動時間を公平にする"
+              sub="全員の移動時間差が小さい場所"
+            />
+            <ModeButton
+              active={mode === 'major'}
+              onClick={() => setMode('major')}
+              title="行きやすい駅を優先する"
+              sub="乗換しやすい大きな駅から選ぶ"
+            />
+          </div>
+        </div>
+
         {/* カテゴリチップ */}
         <div className="mt-5">
           <p className="text-xs font-bold text-muted mb-2">ジャンル</p>
@@ -195,19 +238,17 @@ export default function MidpointSearch() {
           個室あり
         </label>
 
-        {/* 状態表示（自動検索なので明示ボタンは置かないが、状況だけ示す） */}
         <div className="mt-4 text-xs text-muted text-center">
           {!canSearch && '駅を 2 人以上入力すると自動で検索します'}
-          {canSearch && loading && '中間地点を計算中…'}
-          {canSearch && !loading && !error && result && '結果は下に表示されています ↓'}
+          {canSearch && loading && '集合場所を計算中…'}
+          {canSearch && !loading && !error && result && '結果は下に表示 ↓'}
           {error && <span className="text-red-600">エラー: {error}</span>}
         </div>
       </div>
 
-      {/* 結果セクション — ネイティブアプリの「集合場所カード + 店舗リスト」を踏襲 */}
-      {result && (
+      {/* 結果 */}
+      {result && searchCenter && (
         <div className="space-y-4">
-          {/* 集合場所カード（spotlight） */}
           <div className="bg-gradient-to-br from-primary-light to-white border border-primary/20 rounded-2xl p-5 shadow-sm">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-full bg-primary text-white flex items-center justify-center flex-shrink-0">
@@ -215,15 +256,14 @@ export default function MidpointSearch() {
               </div>
               <div className="min-w-0">
                 <p className="text-xs text-muted font-semibold">
-                  みんなの中間地点
+                  {mode === 'major' ? '主要駅で集合' : 'みんなの中間地点'}
                 </p>
                 <p className="text-xl font-extrabold text-ink truncate">
-                  {meetingPointLabel ?? '中間地点'}
+                  {searchCenter.label}
                 </p>
               </div>
             </div>
 
-            {/* 参加者チップ（駅入りの人だけ） */}
             <div className="mt-3 flex flex-wrap gap-2">
               {participants.map((p, i) =>
                 p.station ? (
@@ -238,10 +278,9 @@ export default function MidpointSearch() {
             </div>
           </div>
 
-          {/* 店舗一覧 */}
           <div>
             <h3 className="text-lg font-bold text-ink mb-3 px-1">
-              中間地点の食事のお店（{result.shops.length}件）
+              周辺の食事のお店（{result.shops.length}件）
             </h3>
             <div className="space-y-3">
               {result.shops.map((s) => (
@@ -255,22 +294,35 @@ export default function MidpointSearch() {
   );
 }
 
-function nearestStationName(
-  lat: number,
-  lng: number,
-  participants: Participant[],
-): string | null {
-  // 参加者の駅のうち、中心に最も近いものの駅名を仮ラベルにする。
-  // 本物の「中間地点に近い駅名」は別途 Cloud Functions で出すと正確だが、
-  // 簡易には参加者の駅で十分（中心 ≈ 駅の中間という性質上）。
-  let best: { name: string; d: number } | null = null;
-  for (const p of participants) {
-    if (!p.station) continue;
-    const d =
-      (p.station.lat - lat) ** 2 + (p.station.lng - lng) ** 2;
-    if (best === null || d < best.d) {
-      best = { name: `${p.station.name}駅 付近`, d };
-    }
-  }
-  return best?.name ?? null;
+function ModeButton({
+  active,
+  onClick,
+  title,
+  sub,
+}: {
+  active: boolean;
+  onClick: () => void;
+  title: string;
+  sub: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`text-left p-3 rounded-xl border ${
+        active
+          ? 'bg-primary-light border-primary'
+          : 'bg-white border-gray-200 hover:border-primary/60'
+      }`}
+    >
+      <p
+        className={`text-sm font-bold ${
+          active ? 'text-primary' : 'text-ink'
+        }`}
+      >
+        {title}
+      </p>
+      <p className="text-[11px] text-muted mt-0.5 leading-tight">{sub}</p>
+    </button>
+  );
 }

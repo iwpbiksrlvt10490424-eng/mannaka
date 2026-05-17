@@ -1,14 +1,20 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import StationPicker from './StationPicker';
 import RestaurantCard from './RestaurantCard';
 import RestaurantDetailModal from './RestaurantDetailModal';
+import AdSlot from './AdSlot';
 import { searchMidpoint } from '@/lib/api';
 import { computeCentroid, topNearestStations } from '@/lib/midpoint';
 import type { Station, SearchResponse, MergedShop } from '@/lib/types';
 
 const PAGE_SIZE = 10;
+/** AdSense の広告枠 ID（環境変数 NEXT_PUBLIC_ADSENSE_SLOT_* 経由でも上書き可） */
+const AD_SLOT_RESULTS_TOP =
+  process.env.NEXT_PUBLIC_ADSENSE_SLOT_RESULTS_TOP ?? 'results_top';
+const AD_SLOT_IN_LIST =
+  process.env.NEXT_PUBLIC_ADSENSE_SLOT_IN_LIST ?? 'in_list';
 
 interface Participant {
   station: Station | null;
@@ -314,13 +320,29 @@ export default function MidpointSearch() {
             <h3 className="text-lg font-bold text-ink mb-3 px-1">
               周辺の食事のお店（{result.shops.length}件）
             </h3>
+            {/* 結果リスト上の広告枠 */}
+            <AdSlot
+              slot={AD_SLOT_RESULTS_TOP}
+              className="mb-4"
+              minHeight={90}
+            />
             <div className="space-y-3">
-              {result.shops.slice(0, visibleCount).map((s) => (
-                <RestaurantCard
-                  key={s.id}
-                  shop={s}
-                  onClick={() => setOpenedShop(s)}
-                />
+              {result.shops.slice(0, visibleCount).map((s, i) => (
+                <Fragment key={s.id}>
+                  <RestaurantCard
+                    shop={s}
+                    onClick={() => setOpenedShop(s)}
+                  />
+                  {/* 3 件ごとに in-feed 広告 */}
+                  {(i + 1) % 3 === 0 && i + 1 < visibleCount && (
+                    <AdSlot
+                      slot={AD_SLOT_IN_LIST}
+                      format="fluid"
+                      layout="in-article"
+                      minHeight={120}
+                    />
+                  )}
+                </Fragment>
               ))}
             </div>
             {visibleCount < result.shops.length && (

@@ -2,8 +2,12 @@
 
 import { useEffect, useState } from 'react';
 import Photo from './Photo';
+import AdSlot from './AdSlot';
 import { fetchPlaceReviews } from '@/lib/api';
 import type { MergedShop, PlaceReview } from '@/lib/types';
+
+const AD_SLOT_DETAIL =
+  process.env.NEXT_PUBLIC_ADSENSE_SLOT_DETAIL ?? 'detail_modal';
 
 export default function RestaurantDetailModal({
   shop,
@@ -149,6 +153,11 @@ export default function RestaurantDetailModal({
               Google で検索
             </a>
           )}
+        </div>
+
+        {/* 詳細モーダル内の広告枠 */}
+        <div className="px-4 pt-4">
+          <AdSlot slot={AD_SLOT_DETAIL} className="my-2" minHeight={100} />
         </div>
 
         {/* Google 口コミ */}

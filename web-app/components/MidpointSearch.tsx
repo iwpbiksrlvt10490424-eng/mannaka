@@ -4,11 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import StationPicker from './StationPicker';
 import RestaurantCard from './RestaurantCard';
 import { searchMidpoint } from '@/lib/api';
-import {
-  computeCentroid,
-  nearestMajorStation,
-  nearestStation,
-} from '@/lib/midpoint';
+import { computeCentroid, topNearestStations } from '@/lib/midpoint';
 import type { Station, SearchResponse } from '@/lib/types';
 
 interface Participant {
@@ -41,6 +37,7 @@ export default function MidpointSearch() {
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<SearchResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [selectedCandidateIdx, setSelectedCandidateIdx] = useState(0);
 
   const lastKeyRef = useRef<string>('');
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -48,29 +45,29 @@ export default function MidpointSearch() {
   const filledStations = participants.filter((p) => p.station !== null);
   const canSearch = filledStations.length >= 2;
 
-  // クライアント側で中間地点 → モードに応じた検索中心を決める
-  const searchCenter = useMemo(() => {
-    if (!canSearch) return null;
+  // 中間地点候補（上位 5 駅）。アプリと同じく複数候補から選べる UX。
+  const candidates = useMemo<Station[]>(() => {
+    if (!canSearch) return [];
     const coords = filledStations.map((p) => ({
       lat: p.station!.lat,
       lng: p.station!.lng,
     }));
     const centroid = computeCentroid(coords);
-    if (!centroid) return null;
-    if (mode === 'major') {
-      const major = nearestMajorStation(centroid);
-      if (major) {
-        return { lat: major.lat, lng: major.lng, label: `${major.name}駅` };
-      }
-    }
-    // 中間地点モード: 重心に最も近い駅名を仮ラベルとして使う
-    const near = nearestStation(centroid);
-    return {
-      lat: centroid.lat,
-      lng: centroid.lng,
-      label: near ? `${near.name}駅 付近` : '中間地点',
-    };
+    if (!centroid) return [];
+    return topNearestStations(centroid, 5, mode === 'major');
   }, [filledStations, mode, canSearch]);
+
+  // 選んだ候補駅が現在の検索中心
+  const searchCenter = useMemo(() => {
+    const s = candidates[selectedCandidateIdx] ?? candidates[0] ?? null;
+    if (!s) return null;
+    return { lat: s.lat, lng: s.lng, label: `${s.name}駅` };
+  }, [candidates, selectedCandidateIdx]);
+
+  // 参加者構成が変わったら候補の先頭にリセット
+  useEffect(() => {
+    setSelectedCandidateIdx(0);
+  }, [candidates.length, mode]);
 
   useEffect(() => {
     if (!canSearch || !searchCenter) {
@@ -245,6 +242,35 @@ export default function MidpointSearch() {
           {error && <span className="text-red-600">エラー: {error}</span>}
         </div>
       </div>
+
+      {/* 候補駅セレクタ（複数候補から選べる、アプリと同じ UX） */}
+      {canSearch && candidates.length > 0 && (
+        <div className="bg-white border border-gray-100 rounded-2xl p-4 shadow-sm">
+          <p className="text-xs font-bold text-muted mb-2">
+            集合場所の候補（上位 {candidates.length} 駅）— タップで切替
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {candidates.map((s, i) => {
+              const selected = i === selectedCandidateIdx;
+              return (
+                <button
+                  key={s.name}
+                  type="button"
+                  onClick={() => setSelectedCandidateIdx(i)}
+                  className={`px-3 py-1.5 rounded-full text-sm font-bold border transition-colors ${
+                    selected
+                      ? 'bg-primary text-white border-primary'
+                      : 'bg-white text-ink border-gray-200 hover:border-primary'
+                  }`}
+                >
+                  {i === 0 ? '★ ' : ''}
+                  {s.name}駅
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* 結果 */}
       {result && searchCenter && (

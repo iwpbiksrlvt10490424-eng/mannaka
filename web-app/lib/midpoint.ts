@@ -52,3 +52,25 @@ export function nearestStation(target: Coord): Station | null {
   }
   return best?.s ?? null;
 }
+
+/**
+ * 中間地点に近い駅を上位 N 件返す。
+ * majorOnly=true なら主要駅のみ（行きやすい駅モード相当）。
+ *
+ * ネイティブアプリの MidpointService.calculate は移動時間マトリクスベースで
+ * スコアリングするが、Web 版では簡易版として距離ベースで近似する。
+ * 移動時間ベースに揃えるには transit graph データの移植が別途必要。
+ */
+export function topNearestStations(
+  target: Coord,
+  n: number,
+  majorOnly: boolean,
+): Station[] {
+  const pool = majorOnly ? STATIONS.filter((s) => s.major) : STATIONS;
+  const scored = pool.map((s) => ({
+    s,
+    d: distanceKm(target, { lat: s.lat, lng: s.lng }),
+  }));
+  scored.sort((a, b) => a.d - b.d);
+  return scored.slice(0, n).map((x) => x.s);
+}

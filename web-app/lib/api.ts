@@ -1,0 +1,44 @@
+// Cloud Functions プロキシのクライアント。
+//
+// すべての外部 API 呼出はここを通る。App Check トークンを必ず付与し、
+// API キーは絶対にクライアントに置かない。
+
+'use client';
+
+import { getAppCheckToken } from './appCheck';
+import type { SearchRequest, SearchResponse } from './types';
+
+const BASE_URL =
+  process.env.NEXT_PUBLIC_FUNCTIONS_BASE_URL ??
+  'https://asia-northeast1-mannnaka.cloudfunctions.net';
+
+/**
+ * 中間地点 + 食事のお店検索を呼ぶ。
+ * 失敗時は throw（呼出側で catch して UI に出す）。
+ */
+export async function searchMidpoint(req: SearchRequest): Promise<SearchResponse> {
+  const token = await getAppCheckToken();
+  const res = await fetch(`${BASE_URL}/searchMidpoint`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Firebase-AppCheck': token,
+    },
+    body: JSON.stringify(req),
+  });
+  if (!res.ok) {
+    const text = await res.text().catch(() => '');
+    throw new Error(`searchMidpoint failed (${res.status}): ${text}`);
+  }
+  return (await res.json()) as SearchResponse;
+}
+
+/**
+ * Google Places の写真を Cloud Functions 経由で取得するための URL を返す。
+ * App Check トークンはクエリで渡せないので、画像 fetch 用に
+ * ヘッダ付き fetch → blob URL でレンダリングするのが推奨パターン。
+ * 簡易版として、attempt unauthenticated（dev のみ）の URL を返すヘルパー。
+ */
+export function photoUrl(ref: string, maxWidth = 800): string {
+  return `${BASE_URL}/photo?ref=${encodeURIComponent(ref)}&maxWidth=${maxWidth}`;
+}

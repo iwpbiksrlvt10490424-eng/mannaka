@@ -1,0 +1,11 @@
+node_modules/
+.next/
+out/
+*.log
+.DS_Store
+
+# Environment files (NEVER commit .env files except .env.example)
+.env
+.env.local
+.env.*.local
+.vercel

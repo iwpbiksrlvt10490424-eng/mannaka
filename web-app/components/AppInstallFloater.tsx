@@ -30,26 +30,26 @@ export default function AppInstallFloater() {
   if (!visible) return null;
 
   return (
-    <div className="fixed bottom-4 left-4 z-50 max-w-[280px]">
-      <div className="bg-white shadow-xl rounded-2xl border border-gray-200 p-3 flex items-center gap-3">
+    <div className="fixed bottom-5 left-5 z-50 max-w-[340px]">
+      <div className="bg-white shadow-2xl rounded-2xl border border-gray-200 p-4 flex items-center gap-4">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src="/aimachi-icon.png"
           alt="Aimachi"
-          className="w-12 h-12 rounded-xl flex-shrink-0"
+          className="w-16 h-16 rounded-2xl flex-shrink-0 shadow-sm"
         />
         <div className="flex-1 min-w-0">
           <p className="text-xs text-muted leading-tight">
             さらに便利な
           </p>
-          <p className="text-sm font-bold text-ink leading-tight mt-0.5">
+          <p className="text-base font-extrabold text-ink leading-tight mt-0.5">
             iOS アプリ版
           </p>
           <a
             href={APP_STORE_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-block mt-1.5 px-3 py-1 bg-primary text-white text-xs font-bold rounded-full"
+            className="inline-block mt-2 px-4 py-1.5 bg-primary text-white text-sm font-bold rounded-full hover:opacity-90"
           >
             App Store で開く
           </a>
@@ -58,7 +58,7 @@ export default function AppInstallFloater() {
           type="button"
           onClick={dismiss}
           aria-label="閉じる"
-          className="self-start text-muted hover:text-ink text-base leading-none w-5 h-5 flex items-center justify-center flex-shrink-0"
+          className="self-start text-muted hover:text-ink text-lg leading-none w-6 h-6 flex items-center justify-center flex-shrink-0"
         >
           ✕
         </button>

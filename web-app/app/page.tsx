@@ -2,6 +2,7 @@ import Link from 'next/link';
 import AppDownloadHeader from '@/components/AppDownloadHeader';
 import AppInstallFloater from '@/components/AppInstallFloater';
 import MidpointSearch from '@/components/MidpointSearch';
+import PersonaCases from '@/components/PersonaCases';
 
 const APP_STORE_URL =
   'https://apps.apple.com/jp/app/aimachi/id6761008332';
@@ -71,6 +72,9 @@ export default function HomePage() {
             </div>
           </div>
         </section>
+
+        {/* マーケ視点: 刺さるシチュエーション × ペルソナ */}
+        <PersonaCases />
 
         {/* App Store DL CTA（フッター上の最終誘導）*/}
         <section className="bg-ink text-white px-5 py-14">

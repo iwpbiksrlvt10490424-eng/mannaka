@@ -459,7 +459,7 @@ void main() {
       // 「generic 付きで非 nullable」/「bare で非 nullable かつ generic 開始でない」の
       // 二択を明示することでバックトラック誤検出を排除する。
       final hardListCastRe = RegExp(
-        r'as\s+List(?:<[^>]*>(?!\?)|(?![<\?]))',
+        r'as\s+List(?:<(?:[^<>]|<[^<>]*>)*>(?!\?)|(?![<\?]))',
       );
       final hardListCast = hardListCastRe.allMatches(src).length;
 
@@ -478,7 +478,7 @@ void main() {
       // 「regex を緩めれば検出を回避できる」抜け穴が残る。ここでは regex を
       // 既知の合成文字列に当て、検出/非検出の境界を明示する。
       final hardListCastRe = RegExp(
-        r'as\s+List(?:<[^>]*>(?!\?)|(?![<\?]))',
+        r'as\s+List(?:<(?:[^<>]|<[^<>]*>)*>(?!\?)|(?![<\?]))',
       );
 
       // 検出されるべき（hard cast = 危険）
@@ -487,6 +487,9 @@ void main() {
         r'final x = doc as List<dynamic>;',
         r'final x = doc as List<String>;',
         r'final x = doc as List<Map<String, dynamic>>;',
+        // Cycle 45 / C45-2: ネスト generic も hard cast として確実に検出する
+        r'final x = doc as List<List<String>>;',
+        r'final x = doc as List<Map<String, int>>;',
         r'final x = doc  as   List ;', // 空白許容
       ];
       for (final s in shouldMatch) {

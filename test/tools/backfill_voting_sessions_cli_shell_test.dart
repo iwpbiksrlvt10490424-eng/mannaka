@@ -58,10 +58,13 @@ void main() {
   }
 
   Future<ProcessResult> runShell(String inputJson, List<String> args) async {
-    // CWD はプロジェクトルートで起動される前提（flutter test の挙動）。
+    // CWD 非依存にするため workingDirectory を明示。Directory.current は
+    // 通常プロジェクトルート（flutter test 起動時の挙動）だが、
+    // 別 CWD から呼ばれてもこのパスを基準に shell を起動する（Cycle 45 / C45-1）。
     final proc = await Process.start(
       'dart',
       <String>['run', 'tools/backfill_voting_sessions.dart', ...args],
+      workingDirectory: Directory.current.path,
     );
     proc.stdin.add(utf8.encode(inputJson));
     await proc.stdin.close();

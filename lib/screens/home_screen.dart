@@ -14,6 +14,10 @@ import '../theme/app_theme.dart';
 import '../data/station_data.dart';
 import '../services/location_service.dart';
 import '../providers/profile_provider.dart';
+import '../config/secrets.dart';
+import '../models/restaurant.dart';
+import '../services/google_places_service.dart';
+import 'restaurant_detail_screen.dart';
 
 typedef NavigateCallback = void Function(int tabIndex, {Occasion? occasion});
 
@@ -474,26 +478,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               ],
                             ),
                           ),
-                          // ─── シーンで絞り込む ──────────────
-                          const SizedBox(height: 12),
-                          const Padding(
-                            padding: EdgeInsets.symmetric(horizontal: 20),
-                            child: Align(
-                              alignment: Alignment.centerLeft,
-                              child: Text(
-                                '集まりの種類を選んでください',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w500,
-                                  color: Color(0xFF666666),
-                                ),
-                              ),
-                            ),
+                          // ─── 現在地周辺のおすすめ ─────────────
+                          // 「集まりの種類を選んでください」+ OccasionGrid を撤去し、
+                          // 位置情報が取れている場合は現在地周辺で Google 評価順に
+                          // 表示する。カテゴリチップで絞り込める。
+                          const SizedBox(height: 16),
+                          _NearbyRecommendation(
+                            lat: _nearestStationLatLng?.latitude ??
+                                homeStationData?.lat,
+                            lng: _nearestStationLatLng?.longitude ??
+                                homeStationData?.lng,
                           ),
-                          const SizedBox(height: 8),
-                          _OccasionGrid(onNavigate: widget.onNavigate),
-                          // 末尾余白を最小化（コンテンツがシート高さ内に収まり、
-                          // 内部スクロールが発生しない状態を保つ）
                           const SizedBox(height: 8),
                         ],
                       ),
@@ -511,67 +506,291 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
 
 
-// ─── 目的グリッド（横スクロール・ピル形状） ─────────────────────────────────
+// ─── 現在地周辺のおすすめ（Google 評価順） ─────────────────────────────────
+//
+// 位置情報（GPS or ホーム駅）がある場合に、その座標周辺で Google Places を
+// 呼んで評価順に表示する。カテゴリチップで絞り込み可能。
+//
+// コスト最適化: state にキャッシュして、ホーム表示中の再フェッチを避ける。
+// （タブ切替で home が rebuild されても state は維持される）
 
-class _OccasionGrid extends StatelessWidget {
-  const _OccasionGrid({this.onNavigate});
-  final NavigateCallback? onNavigate;
+class _NearbyRecommendation extends ConsumerStatefulWidget {
+  const _NearbyRecommendation({required this.lat, required this.lng});
+  final double? lat;
+  final double? lng;
 
-  static const _items = [
-    (Occasion.dinner, 'ごはん会'),
-    (Occasion.drinking, '飲み会'),
-    (Occasion.girlsNight, '女子会'),
-    (Occasion.birthday, '誕生日'),
-    (Occasion.lunch, 'ランチ'),
-    (Occasion.mixer, '合コン'),
-    (Occasion.welcome, '歓迎会'),
-    (Occasion.date, 'デート'),
+  @override
+  ConsumerState<_NearbyRecommendation> createState() =>
+      _NearbyRecommendationState();
+}
+
+class _NearbyRecommendationState extends ConsumerState<_NearbyRecommendation> {
+  // 「すべて」+ よく使う 6 ジャンル（探す画面のチップ初期表示と揃える）
+  static const _categories = [
+    null,
+    '居酒屋',
+    'カフェ',
+    '焼肉',
+    'イタリアン',
+    '和食',
+    '韓国料理',
   ];
+
+  String? _selected; // null = すべて
+  // キャッシュ: 同じ (lat,lng,category) でフェッチを再実行しない
+  String? _lastKey;
+  List<Restaurant> _results = const [];
+  bool _loading = false;
+
+  String _keyFor(double lat, double lng, String? cat) =>
+      '${lat.toStringAsFixed(3)}_${lng.toStringAsFixed(3)}_${cat ?? ''}';
+
+  Future<void> _fetch() async {
+    final lat = widget.lat;
+    final lng = widget.lng;
+    if (lat == null || lng == null) return;
+    final key = _keyFor(lat, lng, _selected);
+    if (key == _lastKey) return;
+    setState(() => _loading = true);
+    final apiKey = Secrets.placesApiKey;
+    try {
+      final list = await GooglePlacesService.searchNearby(
+        apiKey: apiKey,
+        lat: lat,
+        lng: lng,
+        radiusMeters: 800,
+        category: _selected,
+      );
+      list.sort((a, b) => (b.rating ?? 0).compareTo(a.rating ?? 0));
+      if (!mounted) return;
+      setState(() {
+        _results = list;
+        _lastKey = key;
+      });
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _fetch());
+  }
+
+  @override
+  void didUpdateWidget(_NearbyRecommendation oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.lat != widget.lat || oldWidget.lng != widget.lng) {
+      _fetch();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 44,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
-        itemCount: _items.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 8),
-        itemBuilder: (_, i) {
-          final (occasion, label) = _items[i];
-          return _cell(occasion, label);
-        },
-      ),
-    );
-  }
-
-  Widget _cell(Occasion occasion, String label) {
-    return Semantics(
-      label: '$label シーンで検索',
-      button: true,
-      child: GestureDetector(
-        onTap: () {
-          HapticFeedback.lightImpact();
-          onNavigate?.call(1, occasion: occasion);
-        },
+    if (widget.lat == null || widget.lng == null) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
         child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: const Color(0xFFD1D5DB), width: 1),
-        ),
-        alignment: Alignment.center,
-        child: Text(
-          label,
-          style: const TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-            color: AppColors.textPrimary,
-            letterSpacing: -0.1,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: const Color(0xFFE5E7EB)),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.location_on_outlined,
+                  size: 18, color: AppColors.textSecondary),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  '位置情報を ON にすると、現在地のおすすめが表示されます',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
-      ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 20),
+          child: Text(
+            '現在地周辺のおすすめ',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        // カテゴリチップ
+        SizedBox(
+          height: 32,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            itemCount: _categories.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 6),
+            itemBuilder: (_, i) {
+              final c = _categories[i];
+              final selected = c == _selected;
+              return GestureDetector(
+                onTap: () {
+                  if (_selected == c) return;
+                  setState(() => _selected = c);
+                  _fetch();
+                },
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: selected
+                        ? AppColors.primary
+                        : AppColors.surface,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: selected
+                          ? AppColors.primary
+                          : const Color(0xFFD1D5DB),
+                    ),
+                  ),
+                  child: Text(
+                    c ?? 'すべて',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: selected ? Colors.white : AppColors.textPrimary,
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 8),
+        // 結果リスト（横スクロールの薄いカード列）
+        SizedBox(
+          height: 110,
+          child: _loading
+              ? const Center(
+                  child: SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                )
+              : _results.isEmpty
+                  ? Center(
+                      child: Text(
+                        '近くにおすすめが見つかりませんでした',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    )
+                  : ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      padding:
+                          const EdgeInsets.symmetric(horizontal: 16),
+                      itemCount: _results.length.clamp(0, 10),
+                      separatorBuilder: (_, __) => const SizedBox(width: 10),
+                      itemBuilder: (_, i) {
+                        final r = _results[i];
+                        return _NearbyCard(restaurant: r);
+                      },
+                    ),
+        ),
+      ],
+    );
+  }
+}
+
+class _NearbyCard extends StatelessWidget {
+  const _NearbyCard({required this.restaurant});
+  final Restaurant restaurant;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = restaurant;
+    return GestureDetector(
+      onTap: () {
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => RestaurantDetailScreen(restaurant: r),
+          ),
+        );
+      },
+      child: Container(
+        width: 180,
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: const Color(0xFFE5E7EB)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              r.name,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+                color: AppColors.textPrimary,
+                height: 1.2,
+              ),
+            ),
+            Row(
+              children: [
+                const Icon(Icons.star_rounded,
+                    size: 14, color: Color(0xFFF5B301)),
+                const SizedBox(width: 2),
+                Text(
+                  (r.rating ?? 0).toStringAsFixed(1),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                if (r.reviewCount > 0) ...[
+                  const SizedBox(width: 3),
+                  Text(
+                    '(${r.reviewCount})',
+                    style: const TextStyle(
+                      fontSize: 10,
+                      color: AppColors.textTertiary,
+                    ),
+                  ),
+                ],
+                const Spacer(),
+                Text(
+                  r.category,
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: AppColors.textSecondary,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

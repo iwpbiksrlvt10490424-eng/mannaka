@@ -14,6 +14,7 @@ import '../models/restaurant.dart';
 import '../providers/reserved_restaurants_provider.dart';
 import '../providers/search_provider.dart';
 import '../services/hotpepper_service.dart';
+import '../services/place_reviews_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/photo_ref.dart';
 import '../utils/share_utils.dart';
@@ -484,6 +485,11 @@ class _RestaurantDetailScreenState extends ConsumerState<RestaurantDetailScreen>
                             color: Colors.grey.shade600),
                     ],
                   ),
+                  const SizedBox(height: 20),
+                  // ─── Google 口コミ ──────────────────────────────
+                  // 評価がある店だけで口コミを取りにいく（無いお店で API を空叩きしない）
+                  if (r.rating != null && r.lat != null && r.lng != null)
+                    _GoogleReviewsSection(restaurant: r),
                   const SizedBox(height: 24),
                   // ─── アクション領域（Primary → Secondary → Tertiary 階層） ───
                   // Primary: 予約ページへ進む（外部サイト遷移、ユーザーが最も期待する次の一手）
@@ -1665,6 +1671,221 @@ class _NearbyTextLinkState extends State<_NearbyTextLink> {
             decoration: TextDecoration.underline,
           ),
         ),
+      ),
+    );
+  }
+}
+
+// ─── Google 口コミセクション ──────────────────────────────────────────────
+//
+// Place Reviews を on-demand で取得し、最大 5 件まで表示する。
+// 規約: Google ロゴ + 投稿者名（attribution）必須。レビュー本文は無編集。
+
+class _GoogleReviewsSection extends StatefulWidget {
+  const _GoogleReviewsSection({required this.restaurant});
+  final Restaurant restaurant;
+
+  @override
+  State<_GoogleReviewsSection> createState() => _GoogleReviewsSectionState();
+}
+
+class _GoogleReviewsSectionState extends State<_GoogleReviewsSection> {
+  bool _loading = false;
+  bool _expanded = false;
+  List<PlaceReview> _reviews = const [];
+  bool _attempted = false;
+
+  Future<void> _load() async {
+    if (_attempted || _loading) return;
+    setState(() => _loading = true);
+    final apiKey = ApiConfig.googleMapsApiKey;
+    final r = widget.restaurant;
+    final list = await PlaceReviewsService.fetchReviews(
+      apiKey: apiKey,
+      name: r.name,
+      lat: r.lat!,
+      lng: r.lng!,
+    );
+    if (!mounted) return;
+    setState(() {
+      _reviews = list;
+      _loading = false;
+      _attempted = true;
+      _expanded = true;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: AppColors.cardShadow,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.rate_review_outlined,
+                  size: 18, color: AppColors.textSecondary),
+              const SizedBox(width: 8),
+              const Text(
+                'Google の口コミ',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              const Spacer(),
+              if (!_expanded && !_loading)
+                TextButton(
+                  onPressed: _load,
+                  child: const Text(
+                    '口コミを見る',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          if (_loading)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 14),
+              child: Center(
+                child: SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              ),
+            )
+          else if (_expanded) ...[
+            if (_reviews.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Text(
+                  '口コミが見つかりませんでした',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              )
+            else
+              ..._reviews.map((rev) => _ReviewCard(review: rev)),
+            const SizedBox(height: 6),
+            // Google 規約: 出典明示
+            Row(
+              children: [
+                Text(
+                  'powered by',
+                  style: TextStyle(
+                    fontSize: 10,
+                    color: AppColors.textTertiary,
+                  ),
+                ),
+                const SizedBox(width: 4),
+                const Text(
+                  'Google',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF1A73E8),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _ReviewCard extends StatelessWidget {
+  const _ReviewCard({required this.review});
+  final PlaceReview review;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              // 投稿者写真（attribution 必須項目）
+              if (review.authorPhotoUrl != null)
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: Image.network(
+                    review.authorPhotoUrl!,
+                    width: 24,
+                    height: 24,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) =>
+                        const Icon(Icons.person, size: 24),
+                  ),
+                )
+              else
+                const Icon(Icons.person_outline,
+                    size: 22, color: AppColors.textSecondary),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  review.authorName,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const SizedBox(width: 6),
+              const Icon(Icons.star_rounded,
+                  size: 14, color: Color(0xFFF5B301)),
+              const SizedBox(width: 1),
+              Text(
+                review.rating.toStringAsFixed(1),
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              if (review.relativeTime != null) ...[
+                const SizedBox(width: 6),
+                Text(
+                  review.relativeTime!,
+                  style: TextStyle(
+                    fontSize: 10,
+                    color: AppColors.textTertiary,
+                  ),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            review.text,
+            maxLines: 5,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 12,
+              color: AppColors.textPrimary,
+              height: 1.5,
+            ),
+          ),
+        ],
       ),
     );
   }

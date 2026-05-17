@@ -458,10 +458,17 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         onSave: (name, names) async {
           final stations = participants.map((p) => p.stationName).toList();
           final indices = participants.map((p) => p.stationIndex).toList();
+          // v1.0.7+ で lat/lng も保存。kAllTokyoStations の駅を選んだ場合、
+          // stationIndex は最寄り kStations の代理値が入るため、復元時は
+          // 代理値ではなく実座標を優先する必要がある。
+          final lats = participants.map((p) => p.lat).toList();
+          final lngs = participants.map((p) => p.lng).toList();
           await ref.read(groupProvider.notifier).add(
             name, names,
             memberStations: stations,
             memberStationIndices: indices,
+            memberStationLats: lats,
+            memberStationLngs: lngs,
           );
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
@@ -734,56 +741,11 @@ class _ParticipantRowState extends State<_ParticipantRow> {
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
           child: Row(
             children: [
-              // 名前入力: 駅チップと視覚的に同格の「入力可能な器」として見せる。
-              // 背景色・角丸・左アイコンで「押せる欄」と分かる。
-              Container(
-                width: 128,
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 10, vertical: 8),
-                decoration: BoxDecoration(
-                  color: AppColors.background,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: AppColors.divider, width: 1),
-                ),
-                child: Row(
-                  children: [
-                    Icon(Icons.person_outline_rounded,
-                        size: 16, color: Colors.grey.shade500),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: TextField(
-                        controller: _ctrl,
-                        maxLength: 12, // 表示とUXの均衡（従来の88pxでは4-5文字で見切れていた）
-                        textInputAction: TextInputAction.done,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w600,
-                          fontSize: 14,
-                          color: AppColors.textPrimary,
-                        ),
-                        decoration: const InputDecoration(
-                          isDense: true,
-                          contentPadding: EdgeInsets.zero,
-                          border: InputBorder.none,
-                          enabledBorder: InputBorder.none,
-                          focusedBorder: InputBorder.none,
-                          hintText: 'お名前',
-                          hintStyle: TextStyle(
-                              color: AppColors.textTertiary,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w500),
-                          // 文字数カウンター非表示（maxLength 指定時のデフォルト抑止）
-                          counterText: '',
-                        ),
-                        onChanged: widget.onNameChanged,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              // 駅エリア
+              // 駅エリア（左側・主役）: 入力すべき情報を視覚的に強調する。
+              // 駅が必須・名前は任意、という優先度を「左にあって幅広く取る」レイアウトで示す。
               Expanded(
                 child: Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
+                    mainAxisAlignment: MainAxisAlignment.start,
                     children: [
                       if (hasStation) ...[
                         // 駅選択済み: 他の選択項目と同じ primaryLight スタイルで統一
@@ -922,22 +884,69 @@ class _ParticipantRowState extends State<_ParticipantRow> {
                           onTap: widget.onStationTap,
                           child: const Row(
                             children: [
+                              Icon(Icons.directions_subway_rounded,
+                                  size: 18, color: AppColors.primary),
+                              SizedBox(width: 4),
                               Text(
-                                '駅を選択',
+                                '最寄り駅',
                                 style: TextStyle(
                                   fontSize: 14,
+                                  fontWeight: FontWeight.w700,
                                   color: AppColors.primary,
                                 ),
                               ),
-                              SizedBox(width: 4),
-                              Icon(Icons.directions_subway_rounded,
-                                  size: 18, color: AppColors.primary),
                             ],
                           ),
                         ),
                       ],
                     ],
                   ),
+              ),
+              // 名前入力（右側・任意）。視覚的に控えめにして「任意」だと
+              // ぱっと見で分かるようにする。
+              const SizedBox(width: 8),
+              Container(
+                width: 110,
+                padding: const EdgeInsets.symmetric(
+                    horizontal: 10, vertical: 8),
+                decoration: BoxDecoration(
+                  color: AppColors.background,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: AppColors.divider, width: 1),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.person_outline_rounded,
+                        size: 14, color: Colors.grey.shade500),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: TextField(
+                        controller: _ctrl,
+                        maxLength: 12,
+                        textInputAction: TextInputAction.done,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13,
+                          color: AppColors.textPrimary,
+                        ),
+                        decoration: const InputDecoration(
+                          isDense: true,
+                          contentPadding: EdgeInsets.zero,
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          hintText: '名前(任意)',
+                          hintStyle: TextStyle(
+                              color: AppColors.textTertiary,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500),
+                          counterText: '',
+                        ),
+                        onChanged: widget.onNameChanged,
+                      ),
+                    ),
+                  ],
+                ),
               ),
               if (widget.canRemove) ...[
                 const SizedBox(width: 12),
@@ -1147,6 +1156,8 @@ class _SavedGroupsSheet extends ConsumerWidget {
                                 group.memberNames,
                                 stations: group.memberStations,
                                 stationIndices: group.memberStationIndices,
+                                lats: group.memberStationLats,
+                                lngs: group.memberStationLngs,
                               );
                           Navigator.pop(context);
                           ScaffoldMessenger.of(context).showSnackBar(

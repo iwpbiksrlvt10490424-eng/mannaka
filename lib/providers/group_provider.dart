@@ -49,6 +49,8 @@ class GroupNotifier extends Notifier<List<SavedGroup>> {
     List<String> memberNames, {
     List<String?> memberStations = const [],
     List<int?> memberStationIndices = const [],
+    List<double?> memberStationLats = const [],
+    List<double?> memberStationLngs = const [],
   }) async {
     // 初期 _load() が終わる前に state を書き換えると、あとから _load() が
     // 完了して新規追加分が上書き消失する。必ず待ってから変更する。
@@ -60,6 +62,8 @@ class GroupNotifier extends Notifier<List<SavedGroup>> {
       createdAt: DateTime.now(),
       memberStations: memberStations,
       memberStationIndices: memberStationIndices,
+      memberStationLats: memberStationLats,
+      memberStationLngs: memberStationLngs,
     );
     state = [group, ...state];
     await _save();

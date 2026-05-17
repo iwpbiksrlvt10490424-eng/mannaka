@@ -967,6 +967,8 @@ class SearchNotifier extends Notifier<SearchState> {
     List<String> names, {
     List<String?> stations = const [],
     List<int?> stationIndices = const [],
+    List<double?> lats = const [],
+    List<double?> lngs = const [],
   }) async {
     final participants = names.asMap().entries.map((e) =>
       Participant(id: '${e.key + 1}', name: e.value),
@@ -976,15 +978,27 @@ class SearchNotifier extends Notifier<SearchState> {
       hasCalculated: false,
       clearCentroid: true,
     );
-    // 保存された駅データを復元
+    // 保存された駅データを復元。
+    // 優先順: (1) 実座標 lat/lng（最も正確）→ (2) kStations idx → (3) 駅名フォールバック。
+    // 旧仕様で stationIndex に「最寄り kStations の代理値」が入っていたため、
+    // 座標があれば常に座標経由で復元する（v1.0.7+）。
     for (int i = 0; i < participants.length; i++) {
-      final kIdx = i < stationIndices.length ? stationIndices[i] : null;
+      final lat = i < lats.length ? lats[i] : null;
+      final lng = i < lngs.length ? lngs[i] : null;
       final sName = i < stations.length ? stations[i] : null;
+      final kIdx = i < stationIndices.length ? stationIndices[i] : null;
+
+      // (1) 座標が両方あれば setStationWithCoords で正確復元
+      if (lat != null && lng != null && sName != null && sName.isNotEmpty) {
+        setStationWithCoords(participants[i].id, sName, lat, lng);
+        continue;
+      }
+      // (2) kStations idx のみあれば setStation
       if (kIdx != null && kIdx < kStations.length) {
         setStation(participants[i].id, kIdx, kStations[kIdx]);
         continue;
       }
-      // kIndex がない場合は駅名から kStations を検索してフォールバック
+      // (3) 駅名から kStations を逆引き
       if (sName != null) {
         final idx = kStations.indexOf(sName);
         if (idx != -1) setStation(participants[i].id, idx, sName);

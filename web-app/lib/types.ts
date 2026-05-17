@@ -56,5 +56,6 @@ export interface PlaceReview {
 }
 
 export interface PlaceReviewsResponse {
+  placeId: string | null;
   reviews: PlaceReview[];
 }

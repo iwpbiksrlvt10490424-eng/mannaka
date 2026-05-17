@@ -13,6 +13,7 @@ export default function RestaurantDetailModal({
   onClose: () => void;
 }) {
   const [reviews, setReviews] = useState<PlaceReview[] | null>(null);
+  const [placeId, setPlaceId] = useState<string | null>(null);
   const [loadingReviews, setLoadingReviews] = useState(false);
   const [reviewError, setReviewError] = useState<string | null>(null);
 
@@ -21,7 +22,10 @@ export default function RestaurantDetailModal({
     setLoadingReviews(true);
     fetchPlaceReviews(shop.name, shop.lat, shop.lng)
       .then((res) => {
-        if (mounted) setReviews(res.reviews);
+        if (mounted) {
+          setReviews(res.reviews);
+          setPlaceId(res.placeId);
+        }
       })
       .catch((e: unknown) => {
         if (mounted) setReviewError(e instanceof Error ? e.message : '取得失敗');
@@ -160,24 +164,40 @@ export default function RestaurantDetailModal({
             <p className="text-sm text-muted">口コミが見つかりませんでした</p>
           )}
           {reviews && reviews.length > 0 && (
-            <ul className="space-y-4">
-              {reviews.map((r, i) => (
-                <li key={i} className="border border-gray-100 rounded-lg p-3">
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className="font-semibold text-sm text-ink">
-                      {r.author || '匿名'}
-                    </span>
-                    <span className="text-xs text-muted">{r.publishTime}</span>
-                  </div>
-                  <p className="text-xs font-bold text-ink mb-1">
-                    ★ {r.rating.toFixed(1)}
-                  </p>
-                  <p className="text-sm text-muted whitespace-pre-wrap leading-relaxed">
-                    {r.text}
-                  </p>
-                </li>
-              ))}
-            </ul>
+            <>
+              <ul className="space-y-4">
+                {reviews.map((r, i) => (
+                  <li key={i} className="border border-gray-100 rounded-lg p-3">
+                    <div className="flex items-center gap-2 mb-1">
+                      <span className="font-semibold text-sm text-ink">
+                        {r.author || '匿名'}
+                      </span>
+                      <span className="text-xs text-muted">{r.publishTime}</span>
+                    </div>
+                    <p className="text-xs font-bold text-ink mb-1">
+                      ★ {r.rating.toFixed(1)}
+                    </p>
+                    <p className="text-sm text-muted whitespace-pre-wrap leading-relaxed">
+                      {r.text}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+              <a
+                href={
+                  placeId
+                    ? `https://search.google.com/local/reviews?placeid=${encodeURIComponent(placeId)}`
+                    : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                        shop.name,
+                      )}&query_place_id=`
+                }
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-4 block w-full text-center py-2.5 bg-white border border-primary text-primary font-bold rounded-lg text-sm hover:bg-primary-light"
+              >
+                Google マップで全ての口コミを見る →
+              </a>
+            </>
           )}
         </div>
       </div>

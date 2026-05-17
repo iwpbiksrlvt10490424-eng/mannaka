@@ -52,6 +52,11 @@ interface PlaceReview {
   publishTime: string;
 }
 
+interface ReviewsResponseBody {
+  placeId: string | null;
+  reviews: PlaceReview[];
+}
+
 app.post('/', async (req: Request, res: Response) => {
   const body = req.body as ReviewsRequest;
   if (!body.name || typeof body.lat !== 'number' || typeof body.lng !== 'number') {
@@ -119,10 +124,15 @@ app.post('/', async (req: Request, res: Response) => {
         authorPhotoUrl: r.authorAttribution?.photoUri ?? null,
         publishTime: r.relativePublishTimeDescription ?? '',
       }))
-      .filter((r) => r.text.length > 0);
+      .filter((r) => r.text.length > 0)
+      .slice(0, 5);
 
+    const responseBody: ReviewsResponseBody = {
+      placeId: place?.id ?? null,
+      reviews,
+    };
     res.set('Cache-Control', 'public, max-age=3600');
-    res.json({ reviews });
+    res.json(responseBody);
   } catch (err) {
     functions.logger.error('placeReviews error', err);
     res.status(500).json({ error: 'internal' });

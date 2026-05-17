@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Photo from './Photo';
 import AdSlot from './AdSlot';
 import { fetchPlaceReviews } from '@/lib/api';
+import { wrapHotpepperUrl } from '@/lib/affiliate';
 import type { MergedShop, PlaceReview } from '@/lib/types';
 
 const AD_SLOT_DETAIL =
@@ -45,6 +46,7 @@ export default function RestaurantDetailModal({
   const mapsUrl = `https://maps.apple.com/?ll=${shop.lat},${shop.lng}&q=${encodeURIComponent(
     shop.name,
   )}`;
+  const reserveUrl = wrapHotpepperUrl(shop.hotpepperUrl);
 
   return (
     <div
@@ -134,11 +136,11 @@ export default function RestaurantDetailModal({
           >
             地図で開く
           </a>
-          {shop.hotpepperUrl ? (
+          {reserveUrl ? (
             <a
-              href={shop.hotpepperUrl}
+              href={reserveUrl}
               target="_blank"
-              rel="noopener noreferrer"
+              rel="noopener noreferrer sponsored"
               className="text-center py-2.5 bg-orange-500 text-white rounded-lg font-bold text-sm"
             >
               Hotpepper で予約

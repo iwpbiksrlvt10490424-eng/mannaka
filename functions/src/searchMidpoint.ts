@@ -13,8 +13,8 @@
 //   - API キーはサーバー側にのみ保持（クライアントには返さない）
 
 import * as functions from 'firebase-functions/v1';
-import * as express from 'express';
-import * as cors from 'cors';
+import express, { Request, Response } from 'express';
+import cors from 'cors';
 
 import { calculateCentroid, ParticipantCoord } from './lib/midpoint';
 import * as hotpepper from './lib/hotpepper';
@@ -37,7 +37,7 @@ const ALLOWED_ORIGINS = [
 ];
 
 const corsHandler = cors({
-  origin: (origin, cb) => {
+  origin: (origin: string | undefined, cb: (err: Error | null, allow?: boolean) => void) => {
     if (!origin) return cb(null, true); // mobile native (no Origin header)
     if (ALLOWED_ORIGINS.includes(origin) || origin.endsWith('.aimachi.app')) {
       return cb(null, true);
@@ -53,7 +53,7 @@ app.use(express.json({ limit: '32kb' }));
 app.use(rateLimitMiddleware);
 app.use(verifyAppCheck);
 
-app.post('/', async (req, res) => {
+app.post('/', async (req: Request, res: Response) => {
   try {
     const body = req.body as SearchRequest;
     const validation = validate(body);

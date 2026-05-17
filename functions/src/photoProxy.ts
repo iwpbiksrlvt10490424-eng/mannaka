@@ -7,8 +7,8 @@
 // 出力: 画像 binary（Content-Type: image/jpeg）
 
 import * as functions from 'firebase-functions/v1';
-import * as express from 'express';
-import * as cors from 'cors';
+import express, { Request, Response } from 'express';
+import cors from 'cors';
 import fetch from 'node-fetch';
 
 import { verifyAppCheck } from './lib/appCheck';
@@ -21,7 +21,7 @@ const ALLOWED_ORIGINS = [
 ];
 
 const corsHandler = cors({
-  origin: (origin, cb) => {
+  origin: (origin: string | undefined, cb: (err: Error | null, allow?: boolean) => void) => {
     if (!origin) return cb(null, true);
     if (ALLOWED_ORIGINS.includes(origin) || origin.endsWith('.aimachi.app')) {
       return cb(null, true);
@@ -35,7 +35,7 @@ app.use(corsHandler);
 app.use(rateLimitMiddleware);
 app.use(verifyAppCheck);
 
-app.get('/', async (req, res) => {
+app.get('/', async (req: Request, res: Response) => {
   const ref = req.query.ref as string | undefined;
   const maxWidthRaw = req.query.maxWidth as string | undefined;
 

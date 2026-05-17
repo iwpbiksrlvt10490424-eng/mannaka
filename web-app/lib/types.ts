@@ -46,3 +46,15 @@ export interface SearchRequest {
   hasPrivateRoom?: boolean;
   hasFreeDrink?: boolean;
 }
+
+export interface PlaceReview {
+  rating: number;
+  text: string;
+  author: string;
+  authorPhotoUrl: string | null;
+  publishTime: string;
+}
+
+export interface PlaceReviewsResponse {
+  reviews: PlaceReview[];
+}

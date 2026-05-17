@@ -3,9 +3,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import StationPicker from './StationPicker';
 import RestaurantCard from './RestaurantCard';
+import RestaurantDetailModal from './RestaurantDetailModal';
 import { searchMidpoint } from '@/lib/api';
 import { computeCentroid, topNearestStations } from '@/lib/midpoint';
-import type { Station, SearchResponse } from '@/lib/types';
+import type { Station, SearchResponse, MergedShop } from '@/lib/types';
+
+const PAGE_SIZE = 10;
 
 interface Participant {
   station: Station | null;
@@ -38,6 +41,8 @@ export default function MidpointSearch() {
   const [result, setResult] = useState<SearchResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [selectedCandidateIdx, setSelectedCandidateIdx] = useState(0);
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const [openedShop, setOpenedShop] = useState<MergedShop | null>(null);
 
   const lastKeyRef = useRef<string>('');
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -128,6 +133,7 @@ export default function MidpointSearch() {
         hasPrivateRoom: privateRoom,
       });
       setResult(res);
+      setVisibleCount(PAGE_SIZE);
     } catch (e) {
       setError(e instanceof Error ? e.message : '検索に失敗しました');
     } finally {
@@ -309,12 +315,34 @@ export default function MidpointSearch() {
               周辺の食事のお店（{result.shops.length}件）
             </h3>
             <div className="space-y-3">
-              {result.shops.map((s) => (
-                <RestaurantCard key={s.id} shop={s} />
+              {result.shops.slice(0, visibleCount).map((s) => (
+                <RestaurantCard
+                  key={s.id}
+                  shop={s}
+                  onClick={() => setOpenedShop(s)}
+                />
               ))}
             </div>
+            {visibleCount < result.shops.length && (
+              <button
+                type="button"
+                onClick={() =>
+                  setVisibleCount((v) => Math.min(v + PAGE_SIZE, result.shops.length))
+                }
+                className="mt-4 w-full py-3 bg-white border border-primary text-primary font-bold rounded-xl hover:bg-primary-light"
+              >
+                さらに {Math.min(PAGE_SIZE, result.shops.length - visibleCount)} 件表示
+              </button>
+            )}
           </div>
         </div>
+      )}
+
+      {openedShop && (
+        <RestaurantDetailModal
+          shop={openedShop}
+          onClose={() => setOpenedShop(null)}
+        />
       )}
     </div>
   );

@@ -1,6 +1,6 @@
 # Node
 node_modules/
-lib/
+/lib/
 *.log
 npm-debug.log*
 

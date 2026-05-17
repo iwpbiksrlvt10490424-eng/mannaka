@@ -1,0 +1,186 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import Photo from './Photo';
+import { fetchPlaceReviews } from '@/lib/api';
+import type { MergedShop, PlaceReview } from '@/lib/types';
+
+export default function RestaurantDetailModal({
+  shop,
+  onClose,
+}: {
+  shop: MergedShop;
+  onClose: () => void;
+}) {
+  const [reviews, setReviews] = useState<PlaceReview[] | null>(null);
+  const [loadingReviews, setLoadingReviews] = useState(false);
+  const [reviewError, setReviewError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let mounted = true;
+    setLoadingReviews(true);
+    fetchPlaceReviews(shop.name, shop.lat, shop.lng)
+      .then((res) => {
+        if (mounted) setReviews(res.reviews);
+      })
+      .catch((e: unknown) => {
+        if (mounted) setReviewError(e instanceof Error ? e.message : '取得失敗');
+      })
+      .finally(() => {
+        if (mounted) setLoadingReviews(false);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [shop.name, shop.lat, shop.lng]);
+
+  const mapsUrl = `https://maps.apple.com/?ll=${shop.lat},${shop.lng}&q=${encodeURIComponent(
+    shop.name,
+  )}`;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50"
+      onClick={onClose}
+    >
+      <div
+        className="bg-white w-full sm:max-w-2xl max-h-[90vh] sm:rounded-2xl rounded-t-2xl overflow-y-auto"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* ヘッダ */}
+        <div className="sticky top-0 bg-white border-b border-gray-100 px-4 py-3 flex items-center justify-between z-10">
+          <h2 className="font-extrabold text-ink truncate pr-3">{shop.name}</h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="閉じる"
+            className="text-muted hover:text-ink text-2xl leading-none px-2"
+          >
+            ✕
+          </button>
+        </div>
+
+        {/* 写真ギャラリー */}
+        <div className="px-4 pt-4">
+          {shop.photoRefs.length > 0 ? (
+            <div className="grid grid-cols-2 gap-2">
+              {shop.photoRefs.slice(0, 4).map((ref, i) => (
+                <Photo
+                  key={ref}
+                  reference={ref}
+                  alt={`${shop.name} ${i + 1}`}
+                  className={`w-full ${
+                    i === 0 ? 'col-span-2 h-48' : 'h-24'
+                  } object-cover rounded-lg`}
+                />
+              ))}
+            </div>
+          ) : shop.photoUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={shop.photoUrl}
+              alt={shop.name}
+              className="w-full h-48 object-cover rounded-lg"
+            />
+          ) : (
+            <div className="w-full h-32 bg-gray-100 rounded-lg flex items-center justify-center">
+              <span className="text-xs text-muted">写真なし</span>
+            </div>
+          )}
+        </div>
+
+        {/* 評価 / 予算 / バッジ */}
+        <div className="px-4 pt-4">
+          <div className="flex flex-wrap items-center gap-3 text-sm">
+            {shop.rating !== null && (
+              <span className="font-bold text-ink">
+                ★ {shop.rating.toFixed(1)}
+                {shop.reviewCount !== null && (
+                  <span className="text-xs text-muted ml-1">
+                    ({shop.reviewCount}件)
+                  </span>
+                )}
+              </span>
+            )}
+            {shop.budget && <span className="text-muted">{shop.budget}</span>}
+            {shop.hasPrivateRoom && (
+              <span className="text-xs bg-purple-100 text-purple-700 px-2 py-0.5 rounded">
+                個室
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* 住所 */}
+        <div className="px-4 pt-3">
+          <p className="text-sm text-muted">{shop.address}</p>
+        </div>
+
+        {/* アクションボタン */}
+        <div className="px-4 pt-4 grid grid-cols-2 gap-2">
+          <a
+            href={mapsUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-center py-2.5 bg-primary text-white rounded-lg font-bold text-sm"
+          >
+            地図で開く
+          </a>
+          {shop.hotpepperUrl ? (
+            <a
+              href={shop.hotpepperUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-center py-2.5 bg-orange-500 text-white rounded-lg font-bold text-sm"
+            >
+              Hotpepper で予約
+            </a>
+          ) : (
+            <a
+              href={`https://www.google.com/search?q=${encodeURIComponent(shop.name + ' 予約')}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-center py-2.5 bg-gray-100 text-ink rounded-lg font-bold text-sm"
+            >
+              Google で検索
+            </a>
+          )}
+        </div>
+
+        {/* Google 口コミ */}
+        <div className="px-4 py-5 mt-2 border-t border-gray-100">
+          <h3 className="font-bold text-ink mb-3">Google の口コミ</h3>
+          {loadingReviews && (
+            <p className="text-sm text-muted">読み込み中…</p>
+          )}
+          {reviewError && (
+            <p className="text-sm text-red-600">口コミ取得失敗: {reviewError}</p>
+          )}
+          {!loadingReviews && !reviewError && reviews && reviews.length === 0 && (
+            <p className="text-sm text-muted">口コミが見つかりませんでした</p>
+          )}
+          {reviews && reviews.length > 0 && (
+            <ul className="space-y-4">
+              {reviews.map((r, i) => (
+                <li key={i} className="border border-gray-100 rounded-lg p-3">
+                  <div className="flex items-center gap-2 mb-1">
+                    <span className="font-semibold text-sm text-ink">
+                      {r.author || '匿名'}
+                    </span>
+                    <span className="text-xs text-muted">{r.publishTime}</span>
+                  </div>
+                  <p className="text-xs font-bold text-ink mb-1">
+                    ★ {r.rating.toFixed(1)}
+                  </p>
+                  <p className="text-sm text-muted whitespace-pre-wrap leading-relaxed">
+                    {r.text}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

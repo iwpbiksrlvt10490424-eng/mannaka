@@ -32,11 +32,17 @@ export default function HomePage() {
               食事のお店を探そう
             </h1>
             <p className="mt-5 text-sm sm:text-base text-muted leading-relaxed">
-              参加者の出発駅を入れるだけ。全員の移動時間が公平になる
+              参加者の出発駅を入れるだけ。
+              <br />
+              全員の移動時間が公平になる
               <strong className="text-ink">中間地点</strong>
               と、その周辺のおすすめ
               <strong className="text-ink">食事のお店</strong>
               をその場で提案します。
+              <br className="hidden sm:inline" />
+              「真ん中の駅」だけでなく
+              <strong className="text-ink">主要駅から選ぶ</strong>
+              モードも用意。
             </p>
           </div>
         </section>
@@ -63,12 +69,12 @@ export default function HomePage() {
               <ValueCard
                 icon="⚖️"
                 title="移動時間が公平"
-                body="参加者全員の駅から計算する重心 = 中間地点。「誰かだけ遠い」を回避できます。"
+                body="参加者全員の駅から中間地点を計算。「誰かだけ遠い」がなくなり、全員が同じくらいの移動時間で集まれます。"
               />
               <ValueCard
                 icon="⭐"
                 title="Google 評価で選べる"
-                body="周辺の食事のお店を Google 評価順で提示。口コミも一緒にチェックできます。"
+                body="周辺の食事のお店を Google 評価順で提示。「真ん中の駅」だけでなく主要駅から選ぶモードも切り替え可能です。"
               />
             </div>
           </div>

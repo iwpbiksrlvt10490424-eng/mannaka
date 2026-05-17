@@ -50,7 +50,7 @@ export default function StationPage({ params }: Params) {
             Aimachi
           </Link>
           <Link
-            href="/search"
+            href="/#search"
             className="text-sm font-bold text-primary"
           >
             中間地点を探す →
@@ -76,7 +76,7 @@ export default function StationPage({ params }: Params) {
           </p>
           <div className="mt-8">
             <Link
-              href={`/search?from=${encodeURIComponent(station.name)}`}
+              href={`/?from=${encodeURIComponent(station.name)}#search`}
               className="inline-flex items-center justify-center px-8 py-4 bg-primary text-white font-bold rounded-full shadow-lg"
             >
               {station.name}駅から探す →
@@ -95,9 +95,9 @@ export default function StationPage({ params }: Params) {
             {partners.map((p) => (
               <Link
                 key={p.name}
-                href={`/search?stations=${encodeURIComponent(
+                href={`/?stations=${encodeURIComponent(
                   station.name,
-                )},${encodeURIComponent(p.name)}`}
+                )},${encodeURIComponent(p.name)}#search`}
                 className="block px-4 py-3 bg-gray-50 hover:bg-primary-light rounded-lg text-sm border border-gray-100"
               >
                 <span className="text-ink font-semibold">

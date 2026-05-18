@@ -16,31 +16,26 @@ export function wrapHotpepperUrl(rawUrl: string | null): string | null {
 }
 
 /**
- * 一休.com レストランの検索 URL を A8.net 経由で生成。
- * 店舗名で検索ページに遷移する。承認済みなら NEXT_PUBLIC_A8_IKYU_ID を設定。
- * 1 予約あたり予約金額の 11% が報酬。
+ * 一休.com レストランへのアフィリエイトリンクを生成。
+ * a8ejpredirect で店舗名検索ページに飛ばす設計は、一休の URL 体系
+ * （`/search/condition/?keyword=...` が 404）と合わなかったため
+ * A8.net のデフォルトランディング（一休トップ）に飛ばす形にした。
+ * ユーザーは一休トップで再検索する流れ。1 予約あたり予約金額の 11%。
  */
 export function buildIkyuReserveUrl(restaurantName: string): string | null {
   const a8mat = process.env.NEXT_PUBLIC_A8_IKYU_ID;
   if (!a8mat) return null;
-  const target = `https://restaurant.ikyu.com/search/condition/?keyword=${encodeURIComponent(
-    restaurantName,
-  )}`;
-  return `https://px.a8.net/svt/ejp?a8mat=${encodeURIComponent(
-    a8mat,
-  )}&a8ejpredirect=${encodeURIComponent(target)}`;
+  // restaurantName は将来 URL に埋め込む際に使うため受け取っておく
+  void restaurantName;
+  return `https://px.a8.net/svt/ejp?a8mat=${encodeURIComponent(a8mat)}`;
 }
 
 /**
- * Retty の検索 URL を A8.net 経由で生成。1 予約 ¥200。
+ * Retty へのアフィリエイトリンク。1 予約 ¥200。
  */
 export function buildRettyReserveUrl(restaurantName: string): string | null {
   const a8mat = process.env.NEXT_PUBLIC_A8_RETTY_ID;
   if (!a8mat) return null;
-  const target = `https://retty.me/restaurants/search/?free_word=${encodeURIComponent(
-    restaurantName,
-  )}`;
-  return `https://px.a8.net/svt/ejp?a8mat=${encodeURIComponent(
-    a8mat,
-  )}&a8ejpredirect=${encodeURIComponent(target)}`;
+  void restaurantName;
+  return `https://px.a8.net/svt/ejp?a8mat=${encodeURIComponent(a8mat)}`;
 }

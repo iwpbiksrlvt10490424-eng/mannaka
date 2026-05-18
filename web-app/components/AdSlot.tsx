@@ -27,8 +27,11 @@ export default function AdSlot({
   const client = process.env.NEXT_PUBLIC_ADSENSE_CLIENT;
   const ref = useRef<HTMLModElement>(null);
 
+  // 実 slot ID は数値文字列。env 未設定時の placeholder 文字列なら何も描画しない
+  const slotIsReal = /^\d+$/.test(slot);
+
   useEffect(() => {
-    if (!client) return;
+    if (!client || !slotIsReal) return;
     try {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const w = window as unknown as { adsbygoogle?: object[] };
@@ -36,19 +39,14 @@ export default function AdSlot({
     } catch {
       // adsbygoogle が未ロード or 連続 push エラー時は無視
     }
-  }, [client, slot]);
+  }, [client, slot, slotIsReal]);
 
-  if (!client) {
-    // AdSense 未設定時はプレースホルダ（本番環境変数が入れば自動で広告に置き換わる）
-    return (
-      <div
-        className={`${className ?? ''} bg-gray-50 border border-dashed border-gray-200 rounded-lg flex items-center justify-center`}
-        style={{ minHeight }}
-      >
-        <p className="text-xs text-muted">広告枠（AdSense 未連携）</p>
-      </div>
-    );
+  // AdSense 未設定 or slot ID 未設定 → 隙間を作らないため null
+  if (!client || !slotIsReal) {
+    return null;
   }
+  // minHeight は未使用パスでも参照しておく（lint 警告防止）
+  void minHeight;
 
   return (
     <ins

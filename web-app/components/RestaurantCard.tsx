@@ -1,6 +1,10 @@
 'use client';
 
-import { buildIkyuReserveUrl, wrapHotpepperUrl } from '@/lib/affiliate';
+import {
+  buildIkyuReserveUrl,
+  buildRettyReserveUrl,
+  wrapHotpepperUrl,
+} from '@/lib/affiliate';
 import type { MergedShop } from '@/lib/types';
 
 /**
@@ -16,6 +20,7 @@ export default function RestaurantCard({
 }) {
   const reserveUrl = wrapHotpepperUrl(shop.hotpepperUrl);
   const ikyuUrl = buildIkyuReserveUrl(shop.name);
+  const rettyUrl = buildRettyReserveUrl(shop.name);
 
   return (
     <div className="bg-white border border-gray-100 rounded-xl shadow-sm hover:shadow-md transition-shadow overflow-hidden">
@@ -52,26 +57,38 @@ export default function RestaurantCard({
           </div>
         </div>
       </button>
-      {ikyuUrl && (
-        <a
-          href={ikyuUrl}
-          target="_blank"
-          rel="noopener noreferrer sponsored"
-          className="block w-full text-center py-2.5 bg-rose-600 text-white font-bold text-sm hover:bg-rose-700"
-        >
-          一休.com で予約する
-        </a>
-      )}
-      {!ikyuUrl && reserveUrl && (
-        <a
-          href={reserveUrl}
-          target="_blank"
-          rel="noopener noreferrer sponsored"
-          className="block w-full text-center py-2.5 bg-orange-500 text-white font-bold text-sm hover:bg-orange-600"
-        >
-          Hotpepper で予約
-        </a>
-      )}
+      <div className="flex flex-col">
+        {ikyuUrl && (
+          <a
+            href={ikyuUrl}
+            target="_blank"
+            rel="noopener noreferrer sponsored"
+            className="block w-full text-center py-2.5 bg-rose-600 text-white font-bold text-sm hover:bg-rose-700"
+          >
+            一休.com で予約する
+          </a>
+        )}
+        {rettyUrl && (
+          <a
+            href={rettyUrl}
+            target="_blank"
+            rel="noopener noreferrer sponsored"
+            className="block w-full text-center py-2.5 bg-yellow-500 text-white font-bold text-sm hover:bg-yellow-600"
+          >
+            Retty で予約する
+          </a>
+        )}
+        {reserveUrl && (
+          <a
+            href={reserveUrl}
+            target="_blank"
+            rel="noopener noreferrer sponsored"
+            className="block w-full text-center py-2.5 bg-orange-500 text-white font-bold text-sm hover:bg-orange-600"
+          >
+            Hotpepper で予約
+          </a>
+        )}
+      </div>
     </div>
   );
 }

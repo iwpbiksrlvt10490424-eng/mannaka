@@ -4,7 +4,11 @@ import { useEffect, useState } from 'react';
 import Photo from './Photo';
 import AdSlot from './AdSlot';
 import { fetchPlaceReviews } from '@/lib/api';
-import { wrapHotpepperUrl } from '@/lib/affiliate';
+import {
+  buildIkyuReserveUrl,
+  buildRettyReserveUrl,
+  wrapHotpepperUrl,
+} from '@/lib/affiliate';
 import type { MergedShop, PlaceReview } from '@/lib/types';
 
 const AD_SLOT_DETAIL =
@@ -47,6 +51,8 @@ export default function RestaurantDetailModal({
     shop.name,
   )}`;
   const reserveUrl = wrapHotpepperUrl(shop.hotpepperUrl);
+  const ikyuUrl = buildIkyuReserveUrl(shop.name);
+  const rettyUrl = buildRettyReserveUrl(shop.name);
 
   return (
     <div
@@ -127,30 +133,51 @@ export default function RestaurantDetailModal({
         </div>
 
         {/* アクションボタン */}
-        <div className="px-4 pt-4 grid grid-cols-2 gap-2">
+        <div className="px-4 pt-4 space-y-2">
           <a
             href={mapsUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-center py-2.5 bg-primary text-white rounded-lg font-bold text-sm"
+            className="block text-center py-2.5 bg-primary text-white rounded-lg font-bold text-sm"
           >
             地図で開く
           </a>
-          {reserveUrl ? (
+          {ikyuUrl && (
+            <a
+              href={ikyuUrl}
+              target="_blank"
+              rel="noopener noreferrer sponsored"
+              className="block text-center py-2.5 bg-rose-600 text-white rounded-lg font-bold text-sm"
+            >
+              一休.com で予約する
+            </a>
+          )}
+          {reserveUrl && (
             <a
               href={reserveUrl}
               target="_blank"
               rel="noopener noreferrer sponsored"
-              className="text-center py-2.5 bg-orange-500 text-white rounded-lg font-bold text-sm"
+              className="block text-center py-2.5 bg-orange-500 text-white rounded-lg font-bold text-sm"
             >
               Hotpepper で予約
             </a>
-          ) : (
+          )}
+          {rettyUrl && (
+            <a
+              href={rettyUrl}
+              target="_blank"
+              rel="noopener noreferrer sponsored"
+              className="block text-center py-2.5 bg-yellow-500 text-white rounded-lg font-bold text-sm"
+            >
+              Retty で予約する
+            </a>
+          )}
+          {!ikyuUrl && !reserveUrl && !rettyUrl && (
             <a
               href={`https://www.google.com/search?q=${encodeURIComponent(shop.name + ' 予約')}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-center py-2.5 bg-gray-100 text-ink rounded-lg font-bold text-sm"
+              className="block text-center py-2.5 bg-gray-100 text-ink rounded-lg font-bold text-sm"
             >
               Google で検索
             </a>

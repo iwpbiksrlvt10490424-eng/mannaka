@@ -1,6 +1,6 @@
 'use client';
 
-import { wrapHotpepperUrl } from '@/lib/affiliate';
+import { buildIkyuReserveUrl, wrapHotpepperUrl } from '@/lib/affiliate';
 import type { MergedShop } from '@/lib/types';
 
 /**
@@ -15,6 +15,7 @@ export default function RestaurantCard({
   onClick?: () => void;
 }) {
   const reserveUrl = wrapHotpepperUrl(shop.hotpepperUrl);
+  const ikyuUrl = buildIkyuReserveUrl(shop.name);
 
   return (
     <div className="bg-white border border-gray-100 rounded-xl shadow-sm hover:shadow-md transition-shadow overflow-hidden">
@@ -51,7 +52,17 @@ export default function RestaurantCard({
           </div>
         </div>
       </button>
-      {reserveUrl && (
+      {ikyuUrl && (
+        <a
+          href={ikyuUrl}
+          target="_blank"
+          rel="noopener noreferrer sponsored"
+          className="block w-full text-center py-2.5 bg-rose-600 text-white font-bold text-sm hover:bg-rose-700"
+        >
+          一休.com で予約する
+        </a>
+      )}
+      {!ikyuUrl && reserveUrl && (
         <a
           href={reserveUrl}
           target="_blank"

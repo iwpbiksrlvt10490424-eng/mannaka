@@ -49,6 +49,9 @@ export const metadata: Metadata = {
   },
   verification: {
     google: '6N6hH6IncpTDwvpyyyVZF0eY4NABhhF4rkXgmsIrKII',
+    other: {
+      'msvalidate.01': '715BDBD792D9A23C8A43063B493380C7',
+    },
   },
   // iOS Safari の Smart App Banner（App Store 公開済みなので有効）
   appleWebApp: {

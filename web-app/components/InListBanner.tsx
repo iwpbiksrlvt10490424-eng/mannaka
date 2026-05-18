@@ -18,7 +18,7 @@ export default function InListBanner({ index }: { index: number }) {
   const variant = variants[index % variants.length];
 
   if (variant === 'ikyu') {
-    const url = buildIkyuReserveUrl('');
+    const url = buildIkyuReserveUrl('', index);
     if (!url) return null;
     return (
       <a
@@ -44,7 +44,7 @@ export default function InListBanner({ index }: { index: number }) {
   }
 
   if (variant === 'retty') {
-    const url = buildRettyReserveUrl('');
+    const url = buildRettyReserveUrl('', index);
     if (!url) return null;
     return (
       <a

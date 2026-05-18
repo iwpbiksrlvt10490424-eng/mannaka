@@ -4,7 +4,6 @@ import AppInstallFloater from '@/components/AppInstallFloater';
 import AppStoreBadge from '@/components/AppStoreBadge';
 import MidpointSearch from '@/components/MidpointSearch';
 import PersonaCases from '@/components/PersonaCases';
-import SideRailAd from '@/components/SideRailAd';
 
 const APP_STORE_URL =
   'https://apps.apple.com/jp/app/aimachi/id6761008332';
@@ -127,9 +126,6 @@ export default function HomePage() {
 
       {/* 左下に常時表示するアプリ DL CTA（バツで消せる） */}
       <AppInstallFloater />
-
-      {/* 右側固定の縦長アフィリエイトバナー（デスクトップのみ） */}
-      <SideRailAd />
     </>
   );
 }

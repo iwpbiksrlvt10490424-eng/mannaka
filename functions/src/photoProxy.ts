@@ -15,11 +15,13 @@ import { verifyAppCheck } from './lib/appCheck';
 import { rateLimitMiddleware } from './lib/rateLimiter';
 
 const ALLOWED_ORIGINS = [
+  'https://aimachi.jp',
+  'https://app.aimachi.jp',
   'https://aimachi.app',
   'https://www.aimachi.app',
   'http://localhost:3000',
 ];
-const ALLOWED_SUFFIXES = ['.aimachi.app', '.vercel.app'];
+const ALLOWED_SUFFIXES = ['.aimachi.jp', '.aimachi.app', '.vercel.app'];
 
 const corsHandler = cors({
   origin: (origin: string | undefined, cb: (err: Error | null, allow?: boolean) => void) => {

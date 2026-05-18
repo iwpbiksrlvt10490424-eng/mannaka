@@ -31,13 +31,15 @@ interface SearchRequest {
 }
 
 const ALLOWED_ORIGINS = [
+  'https://aimachi.jp',
+  'https://app.aimachi.jp',
   'https://aimachi.app',
   'https://www.aimachi.app',
   'http://localhost:3000', // dev
 ];
 
 // 許可する追加ドメインのサフィックス（preview 用 Vercel デプロイにも対応）
-const ALLOWED_SUFFIXES = ['.aimachi.app', '.vercel.app'];
+const ALLOWED_SUFFIXES = ['.aimachi.jp', '.aimachi.app', '.vercel.app'];
 
 const corsHandler = cors({
   origin: (origin: string | undefined, cb: (err: Error | null, allow?: boolean) => void) => {

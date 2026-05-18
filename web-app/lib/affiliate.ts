@@ -16,22 +16,23 @@ export function wrapHotpepperUrl(rawUrl: string | null): string | null {
 }
 
 /**
- * 一休.com レストランへのアフィリエイトリンクを生成。
- * a8ejpredirect で店舗名検索ページに飛ばす設計は、一休の URL 体系
- * （`/search/condition/?keyword=...` が 404）と合わなかったため
- * A8.net のデフォルトランディング（一休トップ）に飛ばす形にした。
- * ユーザーは一休トップで再検索する流れ。1 予約あたり予約金額の 11%。
+ * 一休.com レストランの店舗名検索ページに A8.net 経由で遷移。
+ * 1 予約あたり予約金額の 11% が報酬。
  */
 export function buildIkyuReserveUrl(restaurantName: string): string | null {
   const a8mat = process.env.NEXT_PUBLIC_A8_IKYU_ID;
   if (!a8mat) return null;
-  // restaurantName は将来 URL に埋め込む際に使うため受け取っておく
-  void restaurantName;
-  return `https://px.a8.net/svt/ejp?a8mat=${encodeURIComponent(a8mat)}`;
+  const target = `https://restaurant.ikyu.com/search/?keyword=${encodeURIComponent(
+    restaurantName,
+  )}`;
+  return `https://px.a8.net/svt/ejp?a8mat=${encodeURIComponent(
+    a8mat,
+  )}&a8ejpredirect=${encodeURIComponent(target)}`;
 }
 
 /**
- * Retty へのアフィリエイトリンク。1 予約 ¥200。
+ * Retty トップへのアフィリエイトリンク。1 予約 ¥200。
+ * 検索 URL の正確な形式が不明なため、ユーザーは Retty 上で再検索する。
  */
 export function buildRettyReserveUrl(restaurantName: string): string | null {
   const a8mat = process.env.NEXT_PUBLIC_A8_RETTY_ID;

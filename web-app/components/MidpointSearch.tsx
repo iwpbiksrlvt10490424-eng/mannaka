@@ -5,6 +5,7 @@ import StationPicker from './StationPicker';
 import RestaurantCard from './RestaurantCard';
 import RestaurantDetailModal from './RestaurantDetailModal';
 import AdSlot from './AdSlot';
+import InListBanner from './InListBanner';
 import { searchMidpoint } from '@/lib/api';
 import { computeCentroid, topNearestStations } from '@/lib/midpoint';
 import type { Station, SearchResponse, MergedShop } from '@/lib/types';
@@ -333,14 +334,17 @@ export default function MidpointSearch() {
                     shop={s}
                     onClick={() => setOpenedShop(s)}
                   />
-                  {/* 3 件ごとに in-feed 広告 */}
+                  {/* 3 件ごとに自社アフィリエイトバナー（隙間を作らない） */}
                   {(i + 1) % 3 === 0 && i + 1 < visibleCount && (
-                    <AdSlot
-                      slot={AD_SLOT_IN_LIST}
-                      format="fluid"
-                      layout="in-article"
-                      minHeight={120}
-                    />
+                    <>
+                      <InListBanner index={Math.floor(i / 3)} />
+                      <AdSlot
+                        slot={AD_SLOT_IN_LIST}
+                        format="fluid"
+                        layout="in-article"
+                        minHeight={120}
+                      />
+                    </>
                   )}
                 </Fragment>
               ))}

@@ -277,10 +277,11 @@ void main() {
       expect(src.contains('この場所をLINEで共有'), isTrue);
     });
 
-    test('店舗詳細の予約ボタンが「予約ページへ進む」+ 補足文', () {
+    test('店舗詳細の予約ボタンが「予約ページへ進む」(UI 簡素化で補足文は廃止)', () {
       final src = readSrc('lib/screens/restaurant_detail_screen.dart');
       expect(src.contains('予約ページへ進む'), isTrue);
-      expect(src.contains('外部の予約サイトを開きます'), isTrue);
+      // 仕様変更: 「外部の予約サイトを開きます」補足文はユーザー判断により削除
+      expect(src.contains('外部の予約サイトを開きます'), isFalse);
     });
 
     test('オンボーディングが 4 枚に絞られている', () {

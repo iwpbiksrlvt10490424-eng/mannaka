@@ -178,16 +178,26 @@ class _StationSearchSheetState extends State<StationSearchSheet> {
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: TextField(
               autofocus: true,
+              style: const TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
+              ),
               decoration: InputDecoration(
-                hintText: '駅名を入力（例: 代官山、学芸大学、吉祥寺）',
+                hintText: '駅名を入力',
+                hintStyle: const TextStyle(
+                  fontSize: 20,
+                  color: AppColors.textTertiary,
+                  fontWeight: FontWeight.w500,
+                ),
                 prefixIcon: const Icon(Icons.search,
-                    color: AppColors.textTertiary, size: 20),
+                    color: AppColors.primary, size: 32),
                 suffixIcon: _isSearching
                     ? const Padding(
-                        padding: EdgeInsets.all(12),
+                        padding: EdgeInsets.all(20),
                         child: SizedBox(
-                          width: 16,
-                          height: 16,
+                          width: 22,
+                          height: 22,
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
                             color: AppColors.primary,
@@ -197,13 +207,20 @@ class _StationSearchSheetState extends State<StationSearchSheet> {
                     : null,
                 filled: true,
                 fillColor: AppColors.background,
+                contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 14, vertical: 24),
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(16),
                   borderSide: const BorderSide(color: AppColors.border),
                 ),
                 enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(16),
                   borderSide: const BorderSide(color: AppColors.border),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide:
+                      const BorderSide(color: AppColors.primary, width: 2.5),
                 ),
               ),
               onChanged: _onQueryChanged,

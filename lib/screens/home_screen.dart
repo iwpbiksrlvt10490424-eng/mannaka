@@ -33,8 +33,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   final DraggableScrollableController _sheetCtrl =
       DraggableScrollableController();
   gmap.GoogleMapController? _mapController;
-  // 生のGPS座標は保持しない。最寄駅に変換した座標のみを使用（プライバシー保護）
+  // 最寄り駅に変換した座標（カメラ移動・ホーム駅自動設定に使用）
   gmap.LatLng? _nearestStationLatLng;
+  // 生のGPS座標 — 「現在地から 800m 圏のお店検索」専用に保持。
+  // 検索 API には GPS をそのまま渡すため、プライバシー観点で必要最小限の経路のみで使う。
+  gmap.LatLng? _rawGpsLatLng;
   ProviderSubscription<HomeStationData?>? _homeStationSub;
   // マイページでホーム駅が変更されたとき用 — Offstage中でもアニメーション漏れを防ぐ
   gmap.LatLng? _pendingCameraLatLng;
@@ -43,9 +46,22 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   // 動的にボトムシートのスナップ位置を決める。
   // _sheetContentKey でコンテンツの実測高さを取り、画面高に対する比率を計算。
-  // 計算前は静的フォールバック 0.45 を使う。
+  // 計算前は静的フォールバック 0.65 を使う（ユーザー FB により段階的に拡張）。
   final GlobalKey _sheetContentKey = GlobalKey();
-  double _expandedSnap = 0.40; // フォールバック値（実機 FB で -0.05 調整）
+  double _expandedSnap = 0.65;
+
+  // 近隣のおすすめ店舗 — 地図ピン表示に使う。_NearbyRecommendation から
+  // コールバックで受け取り、build() でマーカーを生成する。
+  List<Restaurant> _nearbyRestaurants = const [];
+
+  // ピンをタップしたときに地図上部にプレビュー表示する店舗。
+  // null のときは非表示。タップで詳細画面へ遷移する導線も兼ねる。
+  Restaurant? _previewRestaurant;
+
+  // 「位置情報を更新」ボタン用。タップでGPSを再取得し _NearbyRecommendation
+  // を強制再フェッチさせるためのカウンタ。
+  int _locationRefreshCounter = 0;
+  bool _refreshing = false;
 
   /// GPS取得 → 最寄駅に変換 → 駅座標のみを保持
   /// 生の緯度経度は外部に露出しない
@@ -82,9 +98,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   // Phase 1: getLastKnownPosition（即座）→ 最寄駅ピン表示
   // Phase 2: getCurrentPosition（バックグラウンド）→ より正確な最寄駅に更新
   Future<void> _fetchLocation() async {
+    final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+    developer.log('[GPS] serviceEnabled=$serviceEnabled', name: 'HomeScreen');
+    if (!serviceEnabled) return;
+
     var permission = await Geolocator.checkPermission();
+    developer.log('[GPS] permission(initial)=$permission', name: 'HomeScreen');
     if (permission == LocationPermission.denied) {
       permission = await Geolocator.requestPermission();
+      developer.log('[GPS] permission(after request)=$permission',
+          name: 'HomeScreen');
     }
     if (permission != LocationPermission.always &&
         permission != LocationPermission.whileInUse) {
@@ -94,19 +117,30 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     // Phase 1: キャッシュ位置を即座に取得 → 最寄駅に変換
     try {
       final last = await Geolocator.getLastKnownPosition();
-      if (!mounted) return;
+      developer.log(
+          '[GPS] lastKnown=${last?.latitude},${last?.longitude}',
+          name: 'HomeScreen');
       if (last != null) {
+        if (!mounted) return;
+        setState(() => _rawGpsLatLng =
+            gmap.LatLng(last.latitude, last.longitude));
         _updateToNearestStation(last.latitude, last.longitude);
       }
-    } catch (_) {}
+    } catch (e) {
+      developer.log('[GPS] lastKnown error: $e', name: 'HomeScreen');
+    }
 
     // Phase 2: バックグラウンドで精度の高い現在地を取得 → 最寄駅を再確定 → ホーム駅として保存
     try {
       final pos = await Geolocator.getCurrentPosition(
         locationSettings:
             const LocationSettings(accuracy: LocationAccuracy.medium),
-      ).timeout(const Duration(seconds: 5));
+      ).timeout(const Duration(seconds: 10));
+      developer.log('[GPS] current=${pos.latitude},${pos.longitude}',
+          name: 'HomeScreen');
       if (!mounted) return;
+      setState(
+          () => _rawGpsLatLng = gmap.LatLng(pos.latitude, pos.longitude));
       _updateToNearestStation(pos.latitude, pos.longitude, saveAsHome: true);
       // ホーム駅が手動設定済みの場合はGPSによるカメラ移動をスキップする
       // （マイページで選択した駅のピンが画面外に押し出されるのを防ぐ）
@@ -116,7 +150,78 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           gmap.CameraUpdate.newLatLngZoom(_nearestStationLatLng!, 14.0),
         );
       }
-    } catch (_) {}
+    } catch (e) {
+      developer.log('[GPS] current error: $e', name: 'HomeScreen');
+    }
+  }
+
+  /// 右上「位置情報を更新」ボタンから呼ばれる。
+  /// GPS を高精度で再取得し、地図カメラを現在地に移動、_NearbyRecommendation を
+  /// 強制再フェッチする。同地点で連打されても確実に再検索する。
+  Future<void> _refreshCurrentLocation() async {
+    if (_refreshing) return;
+    HapticFeedback.selectionClick();
+    final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+    if (!serviceEnabled) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('位置情報サービスが OFF です')),
+        );
+      }
+      return;
+    }
+    var permission = await Geolocator.checkPermission();
+    if (permission == LocationPermission.denied) {
+      permission = await Geolocator.requestPermission();
+    }
+    if (permission != LocationPermission.always &&
+        permission != LocationPermission.whileInUse) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('位置情報の権限がありません')),
+        );
+      }
+      return;
+    }
+
+    if (mounted) setState(() => _refreshing = true);
+    try {
+      final pos = await Geolocator.getCurrentPosition(
+        locationSettings:
+            const LocationSettings(accuracy: LocationAccuracy.high),
+      ).timeout(const Duration(seconds: 10));
+      if (!mounted) return;
+      setState(() {
+        _rawGpsLatLng = gmap.LatLng(pos.latitude, pos.longitude);
+        _locationRefreshCounter++;
+      });
+      _updateToNearestStation(pos.latitude, pos.longitude);
+      _mapController?.animateCamera(
+        gmap.CameraUpdate.newLatLngZoom(
+          gmap.LatLng(pos.latitude, pos.longitude),
+          15.5,
+        ),
+      );
+    } catch (e) {
+      developer.log('[GPS] refresh error: $e', name: 'HomeScreen');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('現在地を取得できませんでした')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _refreshing = false);
+    }
+  }
+
+  /// 位置設定アプリを開く（OS の位置情報サービス自体が OFF のとき用）。
+  /// 戻ってきたら再取得を試みる。
+  Future<void> _openLocationSettings() async {
+    HapticFeedback.selectionClick();
+    await Geolocator.openLocationSettings();
+    // 少し待ってから再取得（ユーザーが ON にして戻ってくる前提）
+    await Future.delayed(const Duration(milliseconds: 800));
+    if (mounted) _fetchLocation();
   }
 
 
@@ -147,7 +252,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     // sheet >= content +α が必須。content 末尾余白を別途削って content 自体を
     // 縮めることで sheet 全体も小さく見せる（中身が縮むと sheet も縮む）。
     final desired = (box.size.height + 16) / screenH;
-    final clamped = desired.clamp(0.25, 0.60);
+    final clamped = desired.clamp(0.45, 0.85);
     if ((clamped - _expandedSnap).abs() > 0.01) {
       setState(() => _expandedSnap = clamped);
       // 既に展開状態ならそのまま新しい snap へ滑らかに遷移
@@ -250,16 +355,48 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     // API key should be restricted to iOS bundle ID `com.example.mannaka`
     // in Google Cloud Console → APIs & Services → Credentials.
 
-    // Build Google Maps markers — ホーム画面では検索結果のピン/文字は出さない方針
+    // Build Google Maps markers
+    // - ホーム駅: 緑マーカー（位置の基準点）
+    // - 近隣のおすすめ店: オレンジマーカー（タップで詳細画面へ）
     final gmapMarkers = <gmap.Marker>{};
     final effectiveHomeMarker = homeStationData != null
         ? gmap.Marker(
             markerId: const gmap.MarkerId('home_station'),
             position: gmap.LatLng(homeStationData.lat, homeStationData.lng),
-            icon: gmap.BitmapDescriptor.defaultMarker,
+            icon: gmap.BitmapDescriptor.defaultMarkerWithHue(
+                gmap.BitmapDescriptor.hueGreen),
           )
         : null;
     if (effectiveHomeMarker != null) gmapMarkers.add(effectiveHomeMarker);
+    for (final r in _nearbyRestaurants) {
+      final lat = r.lat;
+      final lng = r.lng;
+      if (lat == null || lng == null) continue;
+      gmapMarkers.add(
+        gmap.Marker(
+          markerId: gmap.MarkerId('nearby_${r.id}'),
+          position: gmap.LatLng(lat, lng),
+          icon: gmap.BitmapDescriptor.defaultMarkerWithHue(
+              gmap.BitmapDescriptor.hueOrange),
+          // タップでプレビューカード表示。さらにカードをタップで詳細画面へ。
+          onTap: () {
+            HapticFeedback.selectionClick();
+            setState(() => _previewRestaurant = r);
+            _mapController?.animateCamera(
+              gmap.CameraUpdate.newLatLng(gmap.LatLng(lat, lng)),
+            );
+          },
+          // InfoWindow も保険として残す（タップでも同じ動作）
+          infoWindow: gmap.InfoWindow(
+            title: r.name,
+            snippet: r.category,
+            onTap: () {
+              setState(() => _previewRestaurant = r);
+            },
+          ),
+        ),
+      );
+    }
 
     return Scaffold(
       backgroundColor: Colors.black,
@@ -352,6 +489,62 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     ),
                   ),
                   const Spacer(),
+                  // 「位置情報を更新」ボタン — タップで現在地を再取得し、
+                  // 地図を移動して周辺のお店を再検索する。
+                  Material(
+                    color: Colors.white.withValues(alpha: 0.92),
+                    borderRadius: BorderRadius.circular(20),
+                    elevation: 0,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(20),
+                      onTap: _refreshing ? null : _refreshCurrentLocation,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 6),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(20),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.15),
+                              blurRadius: 8,
+                              offset: const Offset(0, 2),
+                            ),
+                          ],
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _refreshing
+                                ? const SizedBox(
+                                    width: 14,
+                                    height: 14,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      valueColor:
+                                          AlwaysStoppedAnimation<Color>(
+                                              AppColors.primary),
+                                    ),
+                                  )
+                                : const Icon(
+                                    Icons.my_location_rounded,
+                                    size: 16,
+                                    color: AppColors.primary,
+                                  ),
+                            const SizedBox(width: 5),
+                            const Text(
+                              '現在地',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.primary,
+                                letterSpacing: -0.2,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -361,6 +554,28 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           Positioned.fill(
             child: _MascotButton(onNavigate: widget.onNavigate),
           ),
+
+          // ─── ピンタップ時のお店プレビューカード ─────────────────
+          // 地図上、ボトムシートの上に重ねて表示する。
+          // カード本体タップ → 詳細画面、× タップ → 閉じる。
+          if (_previewRestaurant != null)
+            Positioned(
+              left: 12,
+              right: 12,
+              top: MediaQuery.of(context).padding.top + 70,
+              child: _NearbyPreviewCard(
+                restaurant: _previewRestaurant!,
+                onTap: () {
+                  final r = _previewRestaurant!;
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => RestaurantDetailScreen(restaurant: r),
+                    ),
+                  );
+                },
+                onClose: () => setState(() => _previewRestaurant = null),
+              ),
+            ),
 
           // ─── Draggable Bottom Sheet ───────────────────────────
           // 高さは _expandedSnap で動的に決まる（_measureSheetContent で実測）。
@@ -484,10 +699,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           // 表示する。カテゴリチップで絞り込める。
                           const SizedBox(height: 16),
                           _NearbyRecommendation(
-                            lat: _nearestStationLatLng?.latitude ??
+                            // 生 GPS を最優先（実際の現在地から 800m 圏で検索）。
+                            // GPS が無いときのみ最寄駅 / ホーム駅にフォールバック。
+                            lat: _rawGpsLatLng?.latitude ??
+                                _nearestStationLatLng?.latitude ??
                                 homeStationData?.lat,
-                            lng: _nearestStationLatLng?.longitude ??
+                            lng: _rawGpsLatLng?.longitude ??
+                                _nearestStationLatLng?.longitude ??
                                 homeStationData?.lng,
+                            refreshSignal: _locationRefreshCounter,
+                            onOpenLocationSettings: _openLocationSettings,
+                            onResultsChanged: (list) {
+                              if (!mounted) return;
+                              setState(() => _nearbyRestaurants = list);
+                            },
                           ),
                           const SizedBox(height: 8),
                         ],
@@ -515,9 +740,21 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 // （タブ切替で home が rebuild されても state は維持される）
 
 class _NearbyRecommendation extends ConsumerStatefulWidget {
-  const _NearbyRecommendation({required this.lat, required this.lng});
+  const _NearbyRecommendation({
+    required this.lat,
+    required this.lng,
+    required this.refreshSignal,
+    required this.onOpenLocationSettings,
+    required this.onResultsChanged,
+  });
   final double? lat;
   final double? lng;
+  // 「位置情報を更新」ボタンから増えるカウンタ。値の変化を検出して強制再フェッチする。
+  final int refreshSignal;
+  // 位置情報サービスがOFFのときに設定アプリへ飛ばすコールバック
+  final VoidCallback onOpenLocationSettings;
+  // 取得した店舗リストを親に通知する。親は地図ピンとして描画する。
+  final ValueChanged<List<Restaurant>> onResultsChanged;
 
   @override
   ConsumerState<_NearbyRecommendation> createState() =>
@@ -567,6 +804,8 @@ class _NearbyRecommendationState extends ConsumerState<_NearbyRecommendation> {
         _results = list;
         _lastKey = key;
       });
+      // 親に通知して地図ピンとして描画させる（最大 10 件）
+      widget.onResultsChanged(list.take(10).toList());
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -581,8 +820,18 @@ class _NearbyRecommendationState extends ConsumerState<_NearbyRecommendation> {
   @override
   void didUpdateWidget(_NearbyRecommendation oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.lat != widget.lat || oldWidget.lng != widget.lng) {
-      _fetch();
+    final refreshed = oldWidget.refreshSignal != widget.refreshSignal;
+    if (oldWidget.lat != widget.lat ||
+        oldWidget.lng != widget.lng ||
+        refreshed) {
+      // 位置情報が null になった場合は親側の地図ピンもクリアする
+      if (widget.lat == null || widget.lng == null) {
+        widget.onResultsChanged(const []);
+      } else {
+        // ボタンからの強制更新では同地点でも再フェッチさせるためキャッシュキーを破棄
+        if (refreshed) _lastKey = null;
+        _fetch();
+      }
     }
   }
 
@@ -591,43 +840,52 @@ class _NearbyRecommendationState extends ConsumerState<_NearbyRecommendation> {
     if (widget.lat == null || widget.lng == null) {
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 20),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-          decoration: BoxDecoration(
-            color: AppColors.primaryLight,
+        child: Material(
+          color: AppColors.primaryLight,
+          borderRadius: BorderRadius.circular(12),
+          child: InkWell(
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: AppColors.primaryBorder),
-          ),
-          child: Row(
-            children: [
-              const Icon(Icons.location_on_outlined,
-                  size: 22, color: AppColors.primary),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: const [
-                    Text(
-                      '位置情報を ON にしてください',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.primary,
-                      ),
-                    ),
-                    SizedBox(height: 2),
-                    Text(
-                      '周辺のおすすめのお店を地図とリストで表示します',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: AppColors.textSecondary,
-                        height: 1.4,
-                      ),
-                    ),
-                  ],
-                ),
+            onTap: widget.onOpenLocationSettings,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.primaryBorder),
               ),
-            ],
+              child: Row(
+                children: [
+                  const Icon(Icons.location_on_outlined,
+                      size: 22, color: AppColors.primary),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: const [
+                        Text(
+                          '位置情報を ON にしてください',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                        SizedBox(height: 2),
+                        Text(
+                          'タップして設定を開く・周辺のおすすめのお店を表示します',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: AppColors.textSecondary,
+                            height: 1.4,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(Icons.chevron_right_rounded,
+                      size: 20, color: AppColors.primary),
+                ],
+              ),
+            ),
           ),
         ),
       );
@@ -805,6 +1063,165 @@ class _NearbyCard extends StatelessWidget {
               ],
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+// ─── ピンタップ時に出すプレビューカード ────────────────────────────────────
+// 画像・店名・カテゴリ・★評価・住所をリッチに表示し、カードタップで詳細画面へ。
+class _NearbyPreviewCard extends StatelessWidget {
+  const _NearbyPreviewCard({
+    required this.restaurant,
+    required this.onTap,
+    required this.onClose,
+  });
+  final Restaurant restaurant;
+  final VoidCallback onTap;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = restaurant;
+    return Material(
+      elevation: 8,
+      borderRadius: BorderRadius.circular(16),
+      color: Colors.white,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: () {
+          HapticFeedback.lightImpact();
+          onTap();
+        },
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(10, 10, 8, 10),
+          child: Row(
+            children: [
+              // サムネ画像（無いときはカテゴリアイコン）
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: SizedBox(
+                  width: 64,
+                  height: 64,
+                  child: (r.imageUrl != null && r.imageUrl!.isNotEmpty)
+                      ? Image.network(
+                          r.imageUrl!,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => Container(
+                            color: AppColors.primaryLight,
+                            alignment: Alignment.center,
+                            child: const Icon(Icons.restaurant_rounded,
+                                color: AppColors.primary, size: 28),
+                          ),
+                        )
+                      : Container(
+                          color: AppColors.primaryLight,
+                          alignment: Alignment.center,
+                          child: const Icon(Icons.restaurant_rounded,
+                              color: AppColors.primary, size: 28),
+                        ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      r.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Row(
+                      children: [
+                        const Icon(Icons.star_rounded,
+                            size: 14, color: Color(0xFFF5B301)),
+                        const SizedBox(width: 2),
+                        Text(
+                          (r.rating ?? 0).toStringAsFixed(1),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                        if (r.reviewCount > 0) ...[
+                          const SizedBox(width: 3),
+                          Text(
+                            '(${r.reviewCount})',
+                            style: const TextStyle(
+                              fontSize: 10,
+                              color: AppColors.textTertiary,
+                            ),
+                          ),
+                        ],
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            r.category,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (r.address.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        r.address,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: AppColors.textTertiary,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 4),
+                    Row(
+                      children: const [
+                        Text(
+                          '詳細を見る',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                        SizedBox(width: 2),
+                        Icon(Icons.chevron_right_rounded,
+                            size: 14, color: AppColors.primary),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              GestureDetector(
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  onClose();
+                },
+                behavior: HitTestBehavior.opaque,
+                child: const Padding(
+                  padding: EdgeInsets.all(4),
+                  child: Icon(Icons.close_rounded,
+                      size: 18, color: AppColors.textTertiary),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

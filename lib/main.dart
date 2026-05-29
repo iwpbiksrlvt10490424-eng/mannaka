@@ -29,6 +29,9 @@ String _sanitizeVoterName(String raw) {
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // ATT 許可ダイアログ + AdMob 初期化は SplashScreen の postFrameCallback で
+  // 実行する（runApp 前に呼ぶと iOS がダイアログを無視して Apple リジェクト
+  // 原因になる - v1.0.7 リジェクト実績あり）。
   try {
     await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
     // バックグラウンドで匿名認証を先行実行しておく。

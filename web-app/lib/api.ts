@@ -7,7 +7,6 @@
 
 import { getAppCheckToken } from './appCheck';
 import type {
-  PlaceReviewsResponse,
   SearchRequest,
   SearchResponse,
 } from './types';
@@ -43,24 +42,5 @@ export async function buildPhotoUrl(ref: string, maxWidth = 800): Promise<string
   return `${BASE_URL}/photo?ref=${encodeURIComponent(ref)}&maxWidth=${maxWidth}&token=${encodeURIComponent(token)}`;
 }
 
-/** 店舗の Google 口コミを取得（店名 + 座標で fuzzy 検索） */
-export async function fetchPlaceReviews(
-  name: string,
-  lat: number,
-  lng: number,
-): Promise<PlaceReviewsResponse> {
-  const token = await getAppCheckToken();
-  const res = await fetch(`${BASE_URL}/placeReviews`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'X-Firebase-AppCheck': token,
-    },
-    body: JSON.stringify({ name, lat, lng }),
-  });
-  if (!res.ok) {
-    const text = await res.text().catch(() => '');
-    throw new Error(`placeReviews failed (${res.status}): ${text}`);
-  }
-  return (await res.json()) as PlaceReviewsResponse;
-}
+// fetchPlaceReviews は Places API Text Search Enterprise の課金が高すぎるため停止。
+// Web UI からは Google マップへの誘導リンクで代替する（RestaurantDetailModal.tsx）。

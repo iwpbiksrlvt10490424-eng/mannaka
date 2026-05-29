@@ -14,6 +14,7 @@ import '../models/scored_restaurant.dart';
 import '../theme/app_theme.dart';
 import '../widgets/candidate_share_sheet.dart';
 import '../widgets/line_icon.dart';
+import '../widgets/native_ad_card.dart';
 import '../services/midpoint_service.dart';
 import '../utils/photo_ref.dart';
 import '../utils/share_utils.dart';
@@ -838,18 +839,29 @@ class _MeetingPointTabState extends ConsumerState<_MeetingPointTab> {
                         ListView.builder(
                           padding: const EdgeInsets.only(bottom: 32),
                           // +3: spotlight(0) + divider(1) + genreFilter(2)
-                          itemCount: scored.length + 3,
+                          // + 広告枠: 店舗 5 件ごとに 1 枠（PR ラベル付き）。
+                          // 例: scored=12 → 広告 2 枠（5件目後、10件目後）→ itemCount += 2
+                          itemCount: scored.length + 3 + (scored.length ~/ 5),
                           itemBuilder: (ctx, i) {
                             if (i == 0) return spotlight;
                             if (i == 1) {
                               return Column(children: [divider, genreFilter, divider, const SizedBox(height: 12)]);
                             }
                             if (i == 2) return const SizedBox.shrink(); // padding moved into i==1
-                            final storeIdx = i - 3;
+                            // ヘッダ 3 つ分を引いた後の位置から、広告と店舗を交互配置する。
+                            // 1 サイクル = 5 店舗 + 1 広告 = 6 要素。サイクル内 idx==5 が広告。
+                            final afterHeader = i - 3;
+                            if (afterHeader % 6 == 5) {
+                              return const NativeAdCard();
+                            }
+                            final adsBefore = afterHeader ~/ 6;
+                            final storeIdx = afterHeader - adsBefore;
+                            if (storeIdx >= scored.length) {
+                              return const SizedBox.shrink();
+                            }
                             final s = scored[storeIdx];
                             void openDetail() {
-                              widget.onFirstDetailOpen(
-                                  s.restaurant, widget.point);
+                              widget.onFirstDetailOpen(s.restaurant, widget.point);
                               Navigator.of(context).push(
                                 MaterialPageRoute(
                                   builder: (_) => RestaurantDetailScreen(
@@ -990,52 +1002,43 @@ class _HeroCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // おすすめラベル群（長文対応のため Wrap で折り返し可能に）
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: r.isReservable
-                              ? AppColors.primaryLight
-                              : Colors.grey.shade100,
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              r.isReservable
-                                  ? Icons.check_circle_outline_rounded
-                                  : Icons.emoji_events_rounded,
-                              size: 12,
-                              color: r.isReservable
-                                  ? AppColors.success
-                                  : AppColors.primary,
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              r.isReservable ? '予約可' : 'おすすめ',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                color: r.isReservable
-                                    ? AppColors.success
-                                    : AppColors.primary,
+                  // バッジ群（事実ベースのラベルのみ。「おすすめ」等の主観ラベルは禁止）
+                  if (r.isReservable) ...[
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: AppColors.primaryLight,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: const [
+                              Icon(
+                                Icons.check_circle_outline_rounded,
+                                size: 12,
+                                color: AppColors.success,
                               ),
-                            ),
-                          ],
+                              SizedBox(width: 4),
+                              Text(
+                                '予約可',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.success,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                      // 「外さない」「おしゃれ」「穴場」等の主観ラベル（curationLabel）は
-                      // UX critique を受けて削除。ラベルは事実ベース（駅近・予約可・個室）に絞る。
-                      // 並び順 1 位は表示順序で示すので「No.1」表記は重複表現として削除。
-                    ],
-                  ),
-                  const SizedBox(height: 10),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                  ],
                   // 店名（長い名前のオーバーフロー対策）
                   Text(
                     r.name,
@@ -1405,20 +1408,6 @@ class _CompactCard extends StatelessWidget {
                           ),
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      if ((r.rating ?? 0) >= 4.0)
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: AppColors.primary.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(5),
-                          ),
-                          child: const Text('おすすめ',
-                              style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.primary)),
-                        ),
                     ],
                   ),
                   const SizedBox(height: 4),

@@ -487,8 +487,10 @@ class _RestaurantDetailScreenState extends ConsumerState<RestaurantDetailScreen>
                   ),
                   const SizedBox(height: 20),
                   // ─── Google 口コミ ──────────────────────────────
-                  // 評価がある店だけで口コミを取りにいく（無いお店で API を空叩きしない）
-                  if (r.rating != null && r.lat != null && r.lng != null)
+                  // lat/lng があれば取りにいく。rating は条件にしない理由:
+                  // Hotpepper 由来の店は rating が常に null だが、Google には
+                  // 独立して口コミが存在することが多い。評価 ≠ 口コミ。
+                  if (r.lat != null && r.lng != null)
                     _GoogleReviewsSection(restaurant: r),
                   const SizedBox(height: 24),
                   // ─── アクション領域（Primary → Secondary → Tertiary 階層） ───
@@ -1675,15 +1677,30 @@ class _GoogleReviewsSection extends StatefulWidget {
 }
 
 class _GoogleReviewsSectionState extends State<_GoogleReviewsSection> {
-  bool _loading = false;
-  bool _expanded = false;
+  // 仕様: Google Places API (New) は 1 リクエストにつき口コミ最大 5 件しか
+  // 返さない（パラメータでの増量は不可）。10 件ずつのページングは API 仕様上
+  // 不可能なため、取得できた全件（最大 5）を初期は 3 件まで折りたたみ表示し、
+  // 「もっと見る」で残りを展開、さらに「Google マップで続きを見る」で外部へ
+  // 飛ばす設計とする。
+  static const _initialVisible = 3;
+
+  bool _loading = true;
   List<PlaceReview> _reviews = const [];
   bool _attempted = false;
+  bool _expanded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // 詳細画面に入った時点で自動で取得開始（ユーザーがタップ不要）
+    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
 
   Future<void> _load() async {
-    if (_attempted || _loading) return;
-    setState(() => _loading = true);
-    final apiKey = ApiConfig.googleMapsApiKey;
+    if (_attempted || !mounted) return;
+    // Places API (New) への HTTP リクエストには iOS バンドル制限なしのキーを使う。
+    // googleMapsApiKey は SDK 経由専用で、HTTP 直叩きでは 403 PERMISSION_DENIED になる。
+    final apiKey = ApiConfig.placesApiKey;
     final r = widget.restaurant;
     final list = await PlaceReviewsService.fetchReviews(
       apiKey: apiKey,
@@ -1696,12 +1713,25 @@ class _GoogleReviewsSectionState extends State<_GoogleReviewsSection> {
       _reviews = list;
       _loading = false;
       _attempted = true;
-      _expanded = true;
     });
+  }
+
+  Future<void> _openGoogleMaps() async {
+    final r = widget.restaurant;
+    // Google Maps の検索 URL — 口コミタブを含む店舗ページが開く
+    final query = Uri.encodeComponent(r.name);
+    final uri = Uri.parse(
+        'https://www.google.com/maps/search/?api=1&query=$query&query_place_id=');
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final total = _reviews.length;
+    final visible = _expanded ? total : total.clamp(0, _initialVisible);
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
@@ -1727,16 +1757,12 @@ class _GoogleReviewsSectionState extends State<_GoogleReviewsSection> {
                 ),
               ),
               const Spacer(),
-              if (!_expanded && !_loading)
-                TextButton(
-                  onPressed: _load,
-                  child: const Text(
-                    '口コミを見る',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.primary,
-                    ),
+              if (total > 0)
+                Text(
+                  '$total 件',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: AppColors.textSecondary,
                   ),
                 ),
             ],
@@ -1752,21 +1778,76 @@ class _GoogleReviewsSectionState extends State<_GoogleReviewsSection> {
                 ),
               ),
             )
-          else if (_expanded) ...[
-            if (_reviews.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Text(
-                  '口コミが見つかりませんでした',
+          else if (_reviews.isEmpty) ...[
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Text(
+                '口コミが見つかりませんでした',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ),
+            // 見つからなくても Google マップで店舗を探せる導線を用意
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: _openGoogleMaps,
+                icon: const Icon(Icons.open_in_new_rounded, size: 16),
+                label: const Text(
+                  'Google マップで口コミを見る',
                   style: TextStyle(
                     fontSize: 12,
-                    color: AppColors.textSecondary,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-              )
-            else
-              ..._reviews.map((rev) => _ReviewCard(review: rev)),
-            const SizedBox(height: 6),
+                style: TextButton.styleFrom(
+                  foregroundColor: const Color(0xFF1A73E8),
+                  padding: EdgeInsets.zero,
+                  minimumSize: const Size(0, 32),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+              ),
+            ),
+          ] else ...[
+            ..._reviews.take(visible).map((rev) => _ReviewCard(review: rev)),
+            const SizedBox(height: 8),
+            // 折りたたみ展開 or Google マップ遷移
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () {
+                  if (!_expanded && total > _initialVisible) {
+                    setState(() => _expanded = true);
+                  } else {
+                    _openGoogleMaps();
+                  }
+                },
+                icon: Icon(
+                  _expanded || total <= _initialVisible
+                      ? Icons.open_in_new_rounded
+                      : Icons.expand_more_rounded,
+                  size: 16,
+                ),
+                label: Text(
+                  _expanded || total <= _initialVisible
+                      ? 'Google マップで続きを見る'
+                      : 'もっと見る（残り ${total - _initialVisible} 件）',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.primary,
+                  padding: EdgeInsets.zero,
+                  minimumSize: const Size(0, 32),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+              ),
+            ),
+            const SizedBox(height: 4),
             // Google 規約: 出典明示
             Row(
               children: [

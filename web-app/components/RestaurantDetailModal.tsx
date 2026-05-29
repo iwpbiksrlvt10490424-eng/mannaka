@@ -1,15 +1,13 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import Photo from './Photo';
 import AdSlot from './AdSlot';
-import { fetchPlaceReviews } from '@/lib/api';
 import {
   buildIkyuReserveUrl,
   buildRettyReserveUrl,
   wrapHotpepperUrl,
 } from '@/lib/affiliate';
-import type { MergedShop, PlaceReview } from '@/lib/types';
+import type { MergedShop } from '@/lib/types';
 
 const AD_SLOT_DETAIL =
   process.env.NEXT_PUBLIC_ADSENSE_SLOT_DETAIL ?? 'detail_modal';
@@ -21,38 +19,14 @@ export default function RestaurantDetailModal({
   shop: MergedShop;
   onClose: () => void;
 }) {
-  const [reviews, setReviews] = useState<PlaceReview[] | null>(null);
-  const [placeId, setPlaceId] = useState<string | null>(null);
-  const [loadingReviews, setLoadingReviews] = useState(false);
-  const [reviewError, setReviewError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let mounted = true;
-    setLoadingReviews(true);
-    fetchPlaceReviews(shop.name, shop.lat, shop.lng)
-      .then((res) => {
-        if (mounted) {
-          setReviews(res.reviews);
-          setPlaceId(res.placeId);
-        }
-      })
-      .catch((e: unknown) => {
-        if (mounted) setReviewError(e instanceof Error ? e.message : '取得失敗');
-      })
-      .finally(() => {
-        if (mounted) setLoadingReviews(false);
-      });
-    return () => {
-      mounted = false;
-    };
-  }, [shop.name, shop.lat, shop.lng]);
-
   const mapsUrl = `https://maps.apple.com/?ll=${shop.lat},${shop.lng}&q=${encodeURIComponent(
     shop.name,
   )}`;
   const reserveUrl = wrapHotpepperUrl(shop.hotpepperUrl);
   const ikyuUrl = buildIkyuReserveUrl(shop.name);
   const rettyUrl = buildRettyReserveUrl(shop.name);
+  // 「Google マップで全ての口コミを見る」は placeId なしでも店名検索で代用可能
+  const googleMapsSearchUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(shop.name)}`;
 
   return (
     <div
@@ -182,61 +156,20 @@ export default function RestaurantDetailModal({
               Google で検索
             </a>
           )}
+          {/* 口コミ取得 API はコスト削減のため停止。代わりに Google マップへ誘導 */}
+          <a
+            href={googleMapsSearchUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="block text-center py-2.5 bg-white border border-primary text-primary font-bold rounded-lg text-sm hover:bg-primary-light"
+          >
+            Google マップで口コミを見る →
+          </a>
         </div>
 
         {/* 詳細モーダル内の広告枠 */}
-        <div className="px-4 pt-4">
+        <div className="px-4 pt-4 pb-5">
           <AdSlot slot={AD_SLOT_DETAIL} className="my-2" minHeight={100} />
-        </div>
-
-        {/* Google 口コミ */}
-        <div className="px-4 py-5 mt-2 border-t border-gray-100">
-          <h3 className="font-bold text-ink mb-3">Google の口コミ</h3>
-          {loadingReviews && (
-            <p className="text-sm text-muted">読み込み中…</p>
-          )}
-          {reviewError && (
-            <p className="text-sm text-red-600">口コミ取得失敗: {reviewError}</p>
-          )}
-          {!loadingReviews && !reviewError && reviews && reviews.length === 0 && (
-            <p className="text-sm text-muted">口コミが見つかりませんでした</p>
-          )}
-          {reviews && reviews.length > 0 && (
-            <>
-              <ul className="space-y-4">
-                {reviews.map((r, i) => (
-                  <li key={i} className="border border-gray-100 rounded-lg p-3">
-                    <div className="flex items-center gap-2 mb-1">
-                      <span className="font-semibold text-sm text-ink">
-                        {r.author || '匿名'}
-                      </span>
-                      <span className="text-xs text-muted">{r.publishTime}</span>
-                    </div>
-                    <p className="text-xs font-bold text-ink mb-1">
-                      ★ {r.rating.toFixed(1)}
-                    </p>
-                    <p className="text-sm text-muted whitespace-pre-wrap leading-relaxed">
-                      {r.text}
-                    </p>
-                  </li>
-                ))}
-              </ul>
-              <a
-                href={
-                  placeId
-                    ? `https://search.google.com/local/reviews?placeid=${encodeURIComponent(placeId)}`
-                    : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-                        shop.name,
-                      )}&query_place_id=`
-                }
-                target="_blank"
-                rel="noopener noreferrer"
-                className="mt-4 block w-full text-center py-2.5 bg-white border border-primary text-primary font-bold rounded-lg text-sm hover:bg-primary-light"
-              >
-                Google マップで全ての口コミを見る →
-              </a>
-            </>
-          )}
         </div>
       </div>
     </div>

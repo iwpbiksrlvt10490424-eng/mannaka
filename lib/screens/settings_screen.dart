@@ -634,8 +634,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       label: 'お問い合わせ',
                       color: const Color(0xFF3B82F6),
                       onTap: () => launchUrl(
+                        // subject: 「Aimachi お問い合わせ」
                         Uri.parse(
-                          'mailto:support@mannaka.app?subject=%E3%81%BE%E3%82%93%E3%81%AA%E3%81%8B%20%E3%81%8A%E5%95%8F%E3%81%84%E5%90%88%E3%82%8F%E3%81%9B',
+                          'mailto:support@mannaka.app?subject=Aimachi%20%E3%81%8A%E5%95%8F%E3%81%84%E5%90%88%E3%82%8F%E3%81%9B',
                         ),
                         mode: LaunchMode.externalApplication,
                       ),
@@ -645,8 +646,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       label: 'バグ・改善要望を送る',
                       color: const Color(0xFFEF4444),
                       onTap: () => launchUrl(
+                        // subject: 「Aimachi 不具合・改善要望」
                         Uri.parse(
-                          'mailto:support@mannaka.app?subject=%E4%B8%8D%E5%85%B7%E5%90%88%E3%83%BB%E6%94%B9%E5%96%84%E8%A6%81%E6%9C%9B',
+                          'mailto:support@mannaka.app?subject=Aimachi%20%E4%B8%8D%E5%85%B7%E5%90%88%E3%83%BB%E6%94%B9%E5%96%84%E8%A6%81%E6%9C%9B',
                         ),
                         mode: LaunchMode.externalApplication,
                       ),
@@ -709,7 +711,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         MaterialPageRoute(builder: (_) => const TermsScreen()),
                       ),
                     ),
-                    _InfoItem(label: 'バージョン', value: '1.0.6'),
+                    _InfoItem(label: 'バージョン', value: '1.0.8'),
                   ],
                 ),
 

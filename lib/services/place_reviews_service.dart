@@ -38,10 +38,22 @@ class PlaceReviewsService {
     required double lat,
     required double lng,
   }) async {
-    if (apiKey.isEmpty || name.isEmpty) return const [];
+    if (apiKey.isEmpty || name.isEmpty) {
+      developer.log(
+        'fetchReviews skipped: apiKey empty=${apiKey.isEmpty} name empty=${name.isEmpty}',
+        name: 'PlaceReviewsService',
+      );
+      return const [];
+    }
     final key = _cacheKey(name, lat, lng);
     final cached = _cache[key];
-    if (cached != null) return cached;
+    if (cached != null) {
+      developer.log(
+        'fetchReviews cache hit: $name -> ${cached.length} reviews',
+        name: 'PlaceReviewsService',
+      );
+      return cached;
+    }
 
     final safeName = name.length > 60 ? name.substring(0, 60) : name;
     final body = jsonEncode({
@@ -70,7 +82,7 @@ class PlaceReviewsService {
           .timeout(const Duration(seconds: 8));
       if (res.statusCode != 200) {
         developer.log(
-          'fetchReviews HTTP ${res.statusCode}',
+          'fetchReviews HTTP ${res.statusCode} for "$name" body=${res.body.substring(0, res.body.length.clamp(0, 200))}',
           name: 'PlaceReviewsService',
         );
         _cache[key] = const [];
@@ -79,6 +91,10 @@ class PlaceReviewsService {
       final data = jsonDecode(res.body) as Map<String, dynamic>;
       final places = (data['places'] as List?) ?? const [];
       if (places.isEmpty) {
+        developer.log(
+          'fetchReviews no place matched: "$name" at ($lat,$lng)',
+          name: 'PlaceReviewsService',
+        );
         _cache[key] = const [];
         return const [];
       }
@@ -88,6 +104,10 @@ class PlaceReviewsService {
       final result = reviewsRaw
           .map((r) => PlaceReview._fromJson(r as Map<String, dynamic>))
           .toList();
+      developer.log(
+        'fetchReviews ok: "$name" -> ${result.length} reviews',
+        name: 'PlaceReviewsService',
+      );
       _cache[key] = result;
       return result;
     } catch (e) {

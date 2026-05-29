@@ -1,6 +1,10 @@
+import 'dart:developer' as developer;
+import 'dart:io' show Platform;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:app_tracking_transparency/app_tracking_transparency.dart';
+import 'package:google_mobile_ads/google_mobile_ads.dart';
 import '../providers/onboarding_provider.dart';
 import '../providers/profile_provider.dart';
 import '../theme/app_theme.dart';
@@ -28,6 +32,12 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     );
     // SharedPreferences をアニメーションと並列で先読みしてキャッシュに乗せる
     SharedPreferences.getInstance();
+    // ATT 許可ダイアログ + AdMob 初期化を、最初のフレーム描画後 + 500ms 遅延で実行。
+    // iOS の ATT は window が key かつ visible になった後でないとダイアログが
+    // 出ない（v1.0.7 が Apple リジェクトされた根本原因はこれ）。
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _initTrackingAndAds();
+    });
     // アニメーション完了後、少し表示してからナビゲート
     _ctrl.addStatusListener((status) {
       if (status == AnimationStatus.completed) {
@@ -35,6 +45,32 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
       }
     });
     _ctrl.forward();
+  }
+
+  /// iOS のみで ATT 許可ダイアログを出し、続けて MobileAds を初期化する。
+  /// 失敗してもアプリは続行（Android / 古い iOS では ATT を呼ばない）。
+  Future<void> _initTrackingAndAds() async {
+    try {
+      if (Platform.isIOS) {
+        // 500ms 待って window を完全に visible にする（iOS 要件）
+        await Future.delayed(const Duration(milliseconds: 500));
+        if (!mounted) return;
+        final status =
+            await AppTrackingTransparency.trackingAuthorizationStatus;
+        if (status == TrackingStatus.notDetermined) {
+          await AppTrackingTransparency.requestTrackingAuthorization();
+        }
+      }
+    } catch (e) {
+      developer.log('ATT 許可取得エラー: ${e.runtimeType}',
+          name: 'SplashScreen');
+    }
+    try {
+      await MobileAds.instance.initialize();
+    } catch (e) {
+      developer.log('MobileAds 初期化エラー: ${e.runtimeType}',
+          name: 'SplashScreen');
+    }
   }
 
   Future<void> _navigate() async {

@@ -175,11 +175,14 @@ class SearchState {
 
   /// 「Aima を探す」が押せる条件:
   /// - 全員が駅を入力済（hasStation または stationName があること）
-  /// - かつ 2 人以上いる
+  /// - 1 人以上いる（1 人なら入力済の駅をそのまま集合地点とする）
   bool get canCalculate {
-    if (participants.length < 2) return false;
+    if (participants.isEmpty) return false;
     return participants.every((p) => p.hasStation || (p.stationName?.isNotEmpty ?? false));
   }
+
+  /// 1 人検索（駅周辺おすすめ）か複数人検索（中間地点）か
+  bool get isSinglePersonSearch => participants.length == 1;
   bool get hasUnsetStation =>
       participants.any((p) => !(p.hasStation || (p.stationName?.isNotEmpty ?? false)));
   bool get hasCentroid => centroidLat != null && centroidLng != null;
@@ -568,20 +571,63 @@ class SearchNotifier extends Notifier<SearchState> {
     state = state.copyWith(isCalculating: true, clearError: true, loadingMessage: '移動時間を計算中...');
 
     try {
-      final results = MidpointService.calculate(
-        state.participants,
-        preferMajorStations: state.preferMajorStations,
-      );
-      state = state.copyWith(loadingMessage: 'ちょうどいい場所を探しています...');
-      // Uber Eats式: 交通最適駅の座標を集合地点として使用
-      final centroid = MidpointService.calcCentroid(state.participants, meetingPoints: results);
-
-      // 地理的重心（参加者座標の単純平均）
-      final located = state.participants.where((p) => p.lat != null && p.lng != null).toList();
+      List<MeetingPoint> results;
+      (double, double)? centroid;
       double? geoCentLat, geoCentLng;
-      if (located.length >= 2) {
-        geoCentLat = located.map((p) => p.lat!).reduce((a, b) => a + b) / located.length;
-        geoCentLng = located.map((p) => p.lng!).reduce((a, b) => a + b) / located.length;
+
+      if (state.isSinglePersonSearch) {
+        // 1 人時: 参加者の駅をそのまま集合地点として扱い、移動時間計算をスキップ
+        final p = state.participants.first;
+        final lat = p.lat;
+        final lng = p.lng;
+        final stationName = p.stationName ??
+            (p.stationIndex != null && p.stationIndex! < kStations.length
+                ? kStations[p.stationIndex!]
+                : '');
+        if (lat == null || lng == null || stationName.isEmpty) {
+          state = state.copyWith(
+            isCalculating: false,
+            errorMessage: '駅情報が不完全です',
+            clearLoadingMessage: true,
+          );
+          return;
+        }
+        results = [
+          MeetingPoint(
+            stationIndex: p.stationIndex ?? -1,
+            stationName: stationName,
+            stationEmoji: p.stationIndex != null && p.stationIndex! < kStationEmojis.length
+                ? kStationEmojis[p.stationIndex!]
+                : '🚉',
+            lat: lat,
+            lng: lng,
+            totalMinutes: 0,
+            maxMinutes: 0,
+            minMinutes: 0,
+            averageMinutes: 0,
+            fairnessScore: 1.0,
+            overallScore: 1.0,
+            participantTimes: const {},
+            stdDev: 0,
+            reason: null,
+          ),
+        ];
+        centroid = (lat, lng);
+      } else {
+        results = MidpointService.calculate(
+          state.participants,
+          preferMajorStations: state.preferMajorStations,
+        );
+        state = state.copyWith(loadingMessage: 'ちょうどいい場所を探しています...');
+        // Uber Eats式: 交通最適駅の座標を集合地点として使用
+        centroid = MidpointService.calcCentroid(state.participants, meetingPoints: results);
+
+        // 地理的重心（参加者座標の単純平均）
+        final located = state.participants.where((p) => p.lat != null && p.lng != null).toList();
+        if (located.length >= 2) {
+          geoCentLat = located.map((p) => p.lat!).reduce((a, b) => a + b) / located.length;
+          geoCentLng = located.map((p) => p.lng!).reduce((a, b) => a + b) / located.length;
+        }
       }
 
       List<Restaurant> hotpepperRestaurants = [];

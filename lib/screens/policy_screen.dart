@@ -18,7 +18,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
       body: const SingleChildScrollView(
         padding: EdgeInsets.all(20),
         child: _PolicyContent(
-          header: 'Aimachi プライバシーポリシー\n制定日：2024年4月1日\n最終改定日：2026年5月17日',
+          header: 'Aimachi プライバシーポリシー\n制定日：2024年4月1日\n最終改定日：2026年5月29日',
           sections: [
             _PolicySection(
               title: '第1条（個人情報の定義）',
@@ -30,10 +30,9 @@ class PrivacyPolicyScreen extends StatelessWidget {
               content:
                   '当アプリは、以下の情報を収集し、それぞれの目的に利用します。\n\n'
                   '【位置情報（GPS）】\n'
-                  '利用目的：みんなにとってちょうどいい集合スポットの提案、現在地周辺のお店情報取得\n'
+                  '利用目的：最寄り駅の自動入力（探す画面・ホーム駅設定）\n'
                   '保存場所：端末内のみ（端末を超えた永続保存は行いません）\n'
-                  '外部送信：現在地周辺のおすすめお店を取得するため、'
-                  'Google Places API に緯度・経度を送信します（第3条参照）。'
+                  '外部送信：取得した GPS は端末内で最寄り駅に変換され、'
                   'Hotpepper・Foursquare 等のグループ集合場所検索 API へは、'
                   '最寄り駅の座標に変換した上で送信します。\n'
                   '保存期間：アプリ利用中のみ使用。アプリ終了後は保持しません。\n\n'
@@ -76,10 +75,9 @@ class PrivacyPolicyScreen extends StatelessWidget {
               content:
                   '当アプリは以下の外部サービスを利用しており、それぞれのサービスに対して必要な情報が送信される場合があります。\n\n'
                   '【Google LLC（Google Places API）】\n'
-                  '提供情報：ホーム画面で「現在地周辺のおすすめ」を取得する際の生のGPS緯度・経度、'
-                  '検索半径（800m）、検索カテゴリ。'
-                  'お店の詳細画面で口コミを取得する際の店舗名・位置情報。\n'
-                  '利用目的：現在地周辺のお店情報・Google 口コミの取得\n'
+                  '提供情報：集合地点の駅座標・検索カテゴリ、'
+                  'および店舗の詳細画面で口コミを取得する際の店舗名・位置情報。\n'
+                  '利用目的：周辺のお店情報・Google 口コミの取得\n'
                   'プライバシーポリシー：https://policies.google.com/privacy\n\n'
                   '【株式会社リクルート（Hotpepper グルメAPI）】\n'
                   '提供情報：検索時の緯度・経度（最寄り駅に変換済み）、検索条件\n'
@@ -109,8 +107,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
               title: '第4条（個人情報の安全管理）',
               content:
                   '当アプリは、収集した個人情報の漏洩、滅失、毀損の防止のため、以下の安全管理措置を講じます。\n\n'
-                  '・生のGPS座標は「現在地周辺のおすすめお店」表示のため Google Places API への送信時のみ使用します。'
-                  '上記以外の外部API（Hotpepper・Foursquare 等のグループ集合場所検索）には、最寄り駅の座標に変換した上で送信します\n'
+                  '・生のGPS座標は端末内で最寄り駅に変換され、外部API（Hotpepper・Foursquare・Google Places 等）には、最寄り駅の座標に変換した上で送信します\n'
                   '・GPS座標を含む位置情報は端末を超えて永続保存しません（API送信時のみ瞬時に使用）\n'
                   '・外部APIへの通信はすべてHTTPS（TLS暗号化）を使用します\n'
                   '・端末内データはOSが提供するセキュアな保存領域（Keychain/SharedPreferences）を使用します\n'

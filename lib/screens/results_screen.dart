@@ -343,7 +343,10 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen>
               ),
             ),
           // 集合場所モード切替（まんなか重視 / 主要駅重視）
-          if (!state.isCalculating && results.isNotEmpty)
+          // 1 人検索のときは中間地点ロジックが動かないので非表示
+          if (!state.isCalculating &&
+              results.isNotEmpty &&
+              state.participants.length > 1)
             _MeetingPreferenceBar(
               preferMajor: state.preferMajorStations,
               onChanged: (value) async {
@@ -1504,6 +1507,9 @@ class _MeetingPointSpotlightCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final hasIndividualTimes = point.participantTimes.isNotEmpty;
+    final participantCount = ref.watch(
+        searchProvider.select((s) => s.participants.length));
+    final isSingle = participantCount == 1;
 
     // 実機 FB 反映: 縦領域を圧迫していたため簡素化。
     // 削除: 移動時間の差 box / 選び方 footer / 副題「みんなが集まりやすい場所」
@@ -1541,7 +1547,9 @@ class _MeetingPointSpotlightCard extends ConsumerWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  '${point.stationName}駅',
+                  isSingle
+                      ? '${point.stationName}駅 周辺のおすすめ'
+                      : '${point.stationName}駅',
                   style: const TextStyle(
                     fontSize: 19,
                     fontWeight: FontWeight.w900,
@@ -1554,8 +1562,8 @@ class _MeetingPointSpotlightCard extends ConsumerWidget {
               ),
             ],
           ),
-          // 個別の移動時間（最大 6 人まで一覧、それ以上は要約）
-          if (hasIndividualTimes) ...[
+          // 個別の移動時間（複数人 + 移動時間が計算済みのときのみ表示）
+          if (hasIndividualTimes && !isSingle) ...[
             const SizedBox(height: 8),
             _ParticipantTimes(times: point.participantTimes),
           ],

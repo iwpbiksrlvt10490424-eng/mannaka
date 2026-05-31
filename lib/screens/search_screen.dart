@@ -284,8 +284,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
           const SizedBox(height: 16),
 
-          // ─── ステップ区切り（2人未満のときのみ表示） ────────────────────
-          if (located < 2)
+          // ─── ステップ区切り（駅未入力のときのみ表示） ────────────────────
+          // 1 人入力でも検索可能にしたので、駅が 0 件のときだけ誘導を出す
+          if (located < 1)
             const Padding(
               padding: EdgeInsets.symmetric(horizontal: 16),
               child: Row(
@@ -293,7 +294,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                   Expanded(child: SizedBox(height: 1, child: ColoredBox(color: Color(0xFFE0E0E0)))),
                   Padding(
                     padding: EdgeInsets.symmetric(horizontal: 10),
-                    child: Text('先にメンバーの駅を入れてね',
+                    child: Text('まずは駅を入れてね',
                         style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
@@ -303,17 +304,17 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                 ],
               ),
             ),
-          if (located < 2) const SizedBox(height: 8),
+          if (located < 1) const SizedBox(height: 8),
 
-          // ─── 好みを選ぼう（駅が2人分入力されるまでロック）───────────────
+          // ─── 好みを選ぼう（駅が 1 人以上入力されるまでロック）─────────
           // 初期表示は「お店の条件」（ジャンル / 予算）だけ。
           // 日程・誰と・集合場所の選び方・こだわり・シーンは「詳細条件」として
           // 折りたたみ。UX critique: 「最初から完璧な条件を入れたいわけではない」。
           IgnorePointer(
-            ignoring: located < 2,
+            ignoring: located < 1,
             child: AnimatedOpacity(
               duration: const Duration(milliseconds: 300),
-              opacity: located >= 2 ? 1.0 : 0.35,
+              opacity: located >= 1 ? 1.0 : 0.35,
               child: Column(
                 children: [
                   // ─── ご飯ジャンル（Primary 表示） ─────────────────────
@@ -730,244 +731,253 @@ class _ParticipantRowState extends State<_ParticipantRow> {
     }
   }
 
+  /// 名前編集モーダル（アバタータップで開く）。
+  /// インライン編集よりタップ精度が高く、誤操作を減らせる。
+  /// CLAUDE.md: ダイアログの TextEditingController は StatefulWidget で持つ
+  /// （`.then(dispose)` だとクローズアニメ中に呼ばれてクラッシュするため）。
+  Future<void> _openNameEditSheet() async {
+    HapticFeedback.selectionClick();
+    final result = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: Colors.white,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (_) => _NameEditSheet(initial: _ctrl.text),
+    );
+    if (result != null && result.isNotEmpty && mounted) {
+      _ctrl.text = result;
+      widget.onNameChanged(result);
+    }
+  }
+
+  /// アバター用イニシャル。名前の先頭文字。
+  /// 「友達A」「友達B」のようなデフォルト名は「A」「B」を優先する。
+  String _avatarInitial(String name) {
+    if (name.isEmpty) return '?';
+    final trimmed = name.trim();
+    final match = RegExp(r'[A-Za-zＡ-Ｚａ-ｚ]').firstMatch(trimmed);
+    if (match != null) return match.group(0)!.toUpperCase();
+    return trimmed.characters.first;
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = widget.participant;
     final hasStation = p.stationIndex != null;
+    final name = p.name.isEmpty
+        ? (widget.index == 0 ? '自分' : '友達${widget.index}')
+        : p.name;
+    final initial = _avatarInitial(name);
 
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              // 駅エリア（左側・主役）: 入力すべき情報を視覚的に強調する。
-              // 駅が必須・名前は任意、という優先度を「左にあって幅広く取る」レイアウトで示す。
-              Expanded(
-                child: Row(
-                    mainAxisAlignment: MainAxisAlignment.start,
-                    children: [
-                      if (hasStation) ...[
-                        // 駅選択済み: 他の選択項目と同じ primaryLight スタイルで統一
-                        Flexible(
-                          child: GestureDetector(
-                            onTap: widget.onStationTap,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 10, vertical: 6),
-                              decoration: BoxDecoration(
-                                color: AppColors.primaryLight,
-                                borderRadius: BorderRadius.circular(8),
-                                border:
-                                    Border.all(color: AppColors.primaryBorder),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(
-                                      Icons.directions_subway_rounded,
-                                      size: 12,
-                                      color: AppColors.primary),
-                                  const SizedBox(width: 4),
-                                  Flexible(
-                                    child: Text(
-                                      p.stationName ?? '',
-                                      style: const TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w600,
-                                        color: AppColors.primary,
-                                      ),
-                                      overflow: TextOverflow.ellipsis,
-                                      maxLines: 1,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  GestureDetector(
-                                    onTap: widget.onStationClear,
-                                    child: const Icon(Icons.close_rounded,
-                                        size: 14, color: AppColors.primary),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ] else ...[
-                        // GPS ボタン（最初の参加者のみ）
-                        if (widget.index == 0 && widget.onGpsTap != null)
-                          Semantics(
-                            label: '現在地を取得',
-                            button: true,
-                            child: GestureDetector(
-                              onTap: _locating ? null : _gpsLocate,
-                              child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 8, vertical: 5),
-                              decoration: BoxDecoration(
-                                color: _locating
-                                    ? AppColors.background
-                                    : AppColors.primaryLight,
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(
-                                    color: AppColors.primaryBorder),
-                              ),
-                              child: _locating
-                                  ? const SizedBox(
-                                      width: 14,
-                                      height: 14,
-                                      child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                          color: AppColors.primary),
-                                    )
-                                  : const Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(Icons.my_location_rounded,
-                                            size: 13,
-                                            color: AppColors.primary),
-                                        SizedBox(width: 3),
-                                        Text(
-                                          '現在地',
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w600,
-                                            color: AppColors.primary,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                            ),
-                            ),
-                          ),
-                        // シェアボタン（2人目以降、アイコンのみ）
-                        if (widget.index > 0)
-                          Builder(
-                            builder: (btnCtx) => GestureDetector(
-                              onTap: _waitingForLocation
-                                  ? null
-                                  : () {
-                                      final box = btnCtx.findRenderObject()
-                                          as RenderBox?;
-                                      final position =
-                                          box != null && box.hasSize
-                                              ? box.localToGlobal(
-                                                      Offset.zero) &
-                                                  box.size
-                                              : const Rect.fromLTWH(
-                                                  0, 400, 100, 40);
-                                      _shareLocation(position);
-                                    },
-                              child: SizedBox(
-                                width: 32,
-                                height: 28,
-                                child: Center(
-                                  child: _waitingForLocation
-                                      ? const SizedBox(
-                                          width: 14,
-                                          height: 14,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2,
-                                            color: AppColors.primary,
-                                          ),
-                                        )
-                                      : const Icon(
-                                          Icons.ios_share,
-                                          size: 16,
-                                          color: AppColors.textSecondary,
-                                        ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        const SizedBox(width: 4),
-                        GestureDetector(
-                          onTap: widget.onStationTap,
-                          child: const Row(
-                            children: [
-                              Icon(Icons.directions_subway_rounded,
-                                  size: 18, color: AppColors.primary),
-                              SizedBox(width: 4),
-                              Text(
-                                '最寄り駅',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.primary,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ],
+              // ─── アバター（タップで名前編集）─────────────────
+              Semantics(
+                label: '$name の名前を編集',
+                button: true,
+                child: GestureDetector(
+                  onTap: _openNameEditSheet,
+                  behavior: HitTestBehavior.opaque,
+                  child: Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: AppColors.primaryLight,
+                      shape: BoxShape.circle,
+                      border:
+                          Border.all(color: AppColors.primaryBorder, width: 1),
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      initial,
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.primary,
+                      ),
+                    ),
                   ),
-              ),
-              // 名前入力（右側・任意）。視覚的に控えめにして「任意」だと
-              // ぱっと見で分かるようにする。
-              const SizedBox(width: 8),
-              Container(
-                width: 110,
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 10, vertical: 8),
-                decoration: BoxDecoration(
-                  color: AppColors.background,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: AppColors.divider, width: 1),
                 ),
-                child: Row(
+              ),
+              const SizedBox(width: 12),
+              // ─── 名前（小・タップでも編集）＋ 駅名（大・タップで駅選択）
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.person_outline_rounded,
-                        size: 14, color: Colors.grey.shade500),
-                    const SizedBox(width: 4),
-                    Expanded(
-                      child: TextField(
-                        controller: _ctrl,
-                        maxLength: 12,
-                        textInputAction: TextInputAction.done,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w600,
-                          fontSize: 13,
-                          color: AppColors.textPrimary,
-                        ),
-                        decoration: const InputDecoration(
-                          isDense: true,
-                          contentPadding: EdgeInsets.zero,
-                          border: InputBorder.none,
-                          enabledBorder: InputBorder.none,
-                          focusedBorder: InputBorder.none,
-                          hintText: '名前(任意)',
-                          hintStyle: TextStyle(
-                              color: AppColors.textTertiary,
+                    GestureDetector(
+                      onTap: _openNameEditSheet,
+                      behavior: HitTestBehavior.opaque,
+                      child: Row(
+                        children: [
+                          Text(
+                            name,
+                            style: TextStyle(
                               fontSize: 12,
-                              fontWeight: FontWeight.w500),
-                          counterText: '',
+                              fontWeight: FontWeight.w600,
+                              color: Colors.grey.shade600,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Icon(Icons.edit_outlined,
+                              size: 12, color: Colors.grey.shade400),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    // 駅入力エリア — 背景色＋枠でタップ可能であることを明示。
+                    // 駅未選択時は薄いピンク（primaryLight）+ 太枠で「ここを押す」を強調。
+                    // 選択済みは薄い背景のみで控えめにする。
+                    GestureDetector(
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        widget.onStationTap();
+                      },
+                      behavior: HitTestBehavior.opaque,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: AppColors.primaryLight,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: hasStation
+                                ? AppColors.primaryBorder
+                                : AppColors.primary,
+                            width: hasStation ? 1 : 1.4,
+                          ),
                         ),
-                        onChanged: widget.onNameChanged,
+                        child: Row(
+                          children: [
+                            // 「駅」ラベル（テーマ色の小バッジ）
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: AppColors.primary,
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: const Text(
+                                '駅',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                hasStation
+                                    ? (p.stationName ?? '')
+                                    : '駅名を入力',
+                                style: TextStyle(
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w800,
+                                  color: hasStation
+                                      ? AppColors.textPrimary
+                                      : AppColors.primary,
+                                  letterSpacing: -0.3,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            if (!hasStation)
+                              const Icon(
+                                Icons.chevron_right_rounded,
+                                size: 16,
+                                color: AppColors.primary,
+                              ),
+                          ],
+                        ),
                       ),
                     ),
                   ],
                 ),
               ),
-              if (widget.canRemove) ...[
-                const SizedBox(width: 12),
-                Semantics(
-                  label: '参加者を削除',
-                  button: true,
-                  child: GestureDetector(
-                    onTap: () {
-                      HapticFeedback.lightImpact();
-                      widget.onRemove();
-                    },
-                    child: const Icon(Icons.close,
-                        size: 20, color: AppColors.textTertiary),
+              // ─── 右側アクション ────────────────────────
+              if (hasStation)
+                IconButton(
+                  icon: const Icon(Icons.cancel_rounded,
+                      size: 22, color: AppColors.textTertiary),
+                  onPressed: () {
+                    HapticFeedback.selectionClick();
+                    widget.onStationClear();
+                  },
+                  tooltip: '駅をクリア',
+                  visualDensity: VisualDensity.compact,
+                )
+              else if (widget.index == 0 && widget.onGpsTap != null)
+                IconButton(
+                  icon: _locating
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2, color: AppColors.primary),
+                        )
+                      : const Icon(Icons.my_location_rounded,
+                          size: 22, color: AppColors.primary),
+                  onPressed: _locating ? null : _gpsLocate,
+                  tooltip: '現在地',
+                  visualDensity: VisualDensity.compact,
+                )
+              else if (widget.index > 0)
+                Builder(
+                  builder: (btnCtx) => IconButton(
+                    icon: _waitingForLocation
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                                strokeWidth: 2, color: AppColors.primary),
+                          )
+                        : const Icon(Icons.ios_share,
+                            size: 20, color: AppColors.textSecondary),
+                    onPressed: _waitingForLocation
+                        ? null
+                        : () {
+                            final box =
+                                btnCtx.findRenderObject() as RenderBox?;
+                            final position = box != null && box.hasSize
+                                ? box.localToGlobal(Offset.zero) & box.size
+                                : const Rect.fromLTWH(0, 400, 100, 40);
+                            _shareLocation(position);
+                          },
+                    tooltip: '駅をシェアしてもらう',
+                    visualDensity: VisualDensity.compact,
                   ),
                 ),
-              ],
+              if (widget.canRemove)
+                IconButton(
+                  icon: const Icon(Icons.close,
+                      size: 20, color: AppColors.textTertiary),
+                  onPressed: () {
+                    HapticFeedback.lightImpact();
+                    widget.onRemove();
+                  },
+                  tooltip: '参加者を削除',
+                  visualDensity: VisualDensity.compact,
+                ),
             ],
           ),
         ),
         if (widget.showDivider)
-          const Padding(padding: EdgeInsets.only(left: 20), child: SizedBox(height: 1, child: ColoredBox(color: Color(0xFFEEEEEE)))),
+          const Padding(
+            padding: EdgeInsets.only(left: 72),
+            child: SizedBox(
+                height: 1, child: ColoredBox(color: Color(0xFFEEEEEE))),
+          ),
       ],
     );
   }
@@ -1004,7 +1014,9 @@ class _SearchButton extends ConsumerWidget {
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      '駅名を入力してください（全員分）',
+                      state.participants.length == 1
+                          ? '駅名を入力してください'
+                          : '駅名を入力してください（全員分）',
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
@@ -2089,6 +2101,128 @@ class _TimeSlotSheetState extends State<_TimeSlotSheet> {
                     style: TextStyle(
                         fontSize: 16, fontWeight: FontWeight.w700)),
               ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ─── 名前編集ボトムシート ──────────────────────────────────────────────────
+// StatefulWidget で TextEditingController を所有し、dispose で破棄する
+// （クローズアニメ中に外部から dispose されるとクラッシュするため）。
+
+class _NameEditSheet extends StatefulWidget {
+  const _NameEditSheet({required this.initial});
+  final String initial;
+
+  @override
+  State<_NameEditSheet> createState() => _NameEditSheetState();
+}
+
+class _NameEditSheetState extends State<_NameEditSheet> {
+  late final TextEditingController _ctrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = TextEditingController(text: widget.initial);
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    Navigator.pop(context, _ctrl.text.trim());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final viewInsets = MediaQuery.of(context).viewInsets.bottom;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(24, 16, 24, 24 + viewInsets),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Center(
+            child: Container(
+              width: 36,
+              height: 4,
+              decoration: BoxDecoration(
+                color: Colors.grey.shade300,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ),
+          const SizedBox(height: 18),
+          const Text(
+            '名前を入力',
+            style: TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w800,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _ctrl,
+            autofocus: true,
+            maxLength: 12,
+            textInputAction: TextInputAction.done,
+            style: const TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
+            ),
+            decoration: InputDecoration(
+              hintText: '例: 自分 / 友達A / さくら',
+              hintStyle: TextStyle(
+                color: Colors.grey.shade400,
+                fontSize: 15,
+                fontWeight: FontWeight.w500,
+              ),
+              filled: true,
+              fillColor: AppColors.background,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: const BorderSide(color: AppColors.border),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: const BorderSide(color: AppColors.border),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide:
+                    const BorderSide(color: AppColors.primary, width: 2),
+              ),
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+              counterText: '',
+            ),
+            onSubmitted: (_) => _save(),
+          ),
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            height: 48,
+            child: ElevatedButton(
+              onPressed: _save,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                foregroundColor: Colors.white,
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12)),
+              ),
+              child: const Text('保存',
+                  style:
+                      TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
             ),
           ),
         ],

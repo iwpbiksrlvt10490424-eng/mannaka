@@ -194,9 +194,8 @@ void main() {
     String readSrc(String path) => File(path).readAsStringSync();
 
     test('「Aimaを探す」は lib/ 配下に残っていない', () {
-      // ボタン文字列としての残存をチェック
+      // ボタン文字列としての残存をチェック（home_screen は削除済み）
       final files = [
-        'lib/screens/home_screen.dart',
         'lib/screens/search_screen.dart',
       ];
       for (final f in files) {
@@ -207,11 +206,6 @@ void main() {
           reason: '$f に旧文言「Aimaを探す」が残っている',
         );
       }
-    });
-
-    test('「集まりやすいお店、見つけよう」は home_screen.dart に残っていない', () {
-      final src = readSrc('lib/screens/home_screen.dart');
-      expect(src.contains('集まりやすいお店、見つけよう'), isFalse);
     });
 
     test('main_screen.dart のタブ名が「予約済み」ではなく「予定」', () {
@@ -294,17 +288,7 @@ void main() {
       expect(count, 4, reason: 'オンボは Aimachi の価値を伝える 4 枚に絞る方針');
     });
 
-    test('home_screen.dart が NeverScrollableScrollPhysics を実コードで使っていない', () {
-      final src = readSrc('lib/screens/home_screen.dart');
-      // コメント行を除外して検索
-      final nonComment = src
-          .split('\n')
-          .where((l) => !l.trim().startsWith('//'))
-          .join('\n');
-      expect(nonComment.contains('NeverScrollableScrollPhysics'), isFalse,
-          reason: 'NeverScrollableScrollPhysics は折りたたみを止めるので不採用');
-      expect(nonComment.contains('ClampingScrollPhysics'), isTrue);
-    });
+    // home_screen.dart は削除済みのためテスト撤去（ホーム画面廃止リデザイン）
   });
 
   group('バージョン整合性', () {

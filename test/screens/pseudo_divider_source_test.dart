@@ -64,22 +64,6 @@ void main() {
     });
 
     test(
-        'restaurant_map.dart が SizedBox(height:1)+ColoredBox を含まないとき '
-        'Divider禁止ルールに準拠する',
-        () {
-      final violations =
-          _findPseudoDividerLines('lib/widgets/restaurant_map.dart');
-
-      expect(
-        violations,
-        isEmpty,
-        reason: 'SizedBox(height: 1, child: ColoredBox(...)) は疑似Dividerです。\n'
-            'SizedBox(height: 8) 以上の余白に置き換えてください。\n'
-            '違反箇所:\n${violations.map((l) => '  $l').join('\n')}',
-      );
-    });
-
-    test(
         'share_preview_screen.dart が SizedBox(height:1)+ColoredBox を含まないとき '
         'Divider禁止ルールに準拠する',
         () {

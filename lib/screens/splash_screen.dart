@@ -9,6 +9,13 @@ import '../providers/onboarding_provider.dart';
 import '../providers/profile_provider.dart';
 import '../theme/app_theme.dart';
 
+/// アプリ初期化用のブートストラップ画面。
+///
+/// 仕様変更: Aimachi アイコン/テキスト/アニメーションは廃止し、視覚的には空白の
+/// 単色画面として一瞬だけ表示する。中身（ATT 許可ダイアログ・MobileAds 初期化・
+/// SharedPreferences 読み込み・/onboarding か /main への遷移）は維持する。
+/// iOS の ATT は window が key かつ visible になった後でないとダイアログが
+/// 出ない（v1.0.7 リジェクト原因）ので、postFrameCallback + 遅延でフローを保つ。
 class SplashScreen extends ConsumerStatefulWidget {
   const SplashScreen({super.key});
 
@@ -16,35 +23,17 @@ class SplashScreen extends ConsumerStatefulWidget {
   ConsumerState<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends ConsumerState<SplashScreen>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _ctrl;
-  late final Animation<double> _fade;
-  late final Animation<double> _scale;
-
+class _SplashScreenState extends ConsumerState<SplashScreen> {
   @override
   void initState() {
     super.initState();
-    _ctrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 800));
-    _fade = CurvedAnimation(parent: _ctrl, curve: Curves.easeOut);
-    _scale = Tween<double>(begin: 0.8, end: 1.0).animate(
-      CurvedAnimation(parent: _ctrl, curve: Curves.easeOutBack),
-    );
-    // SharedPreferences をアニメーションと並列で先読みしてキャッシュに乗せる
+    // SharedPreferences を先読みしてキャッシュに乗せる
     SharedPreferences.getInstance();
-    // ATT 許可ダイアログ + AdMob 初期化を、最初のフレーム描画後 + 500ms 遅延で実行。
-    // iOS の ATT は window が key かつ visible になった後でないとダイアログが
-    // 出ない（v1.0.7 が Apple リジェクトされた根本原因はこれ）。
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _initTrackingAndAds();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await _initTrackingAndAds();
+      if (!mounted) return;
+      _navigate();
     });
-    // アニメーション完了後、少し表示してからナビゲート
-    _ctrl.addStatusListener((status) {
-      if (status == AnimationStatus.completed) {
-        Future.delayed(const Duration(milliseconds: 200), _navigate);
-      }
-    });
-    _ctrl.forward();
   }
 
   /// iOS のみで ATT 許可ダイアログを出し、続けて MobileAds を初期化する。
@@ -98,72 +87,11 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
   }
 
   @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(color: AppColors.primary),
-        child: Center(
-          child: FadeTransition(
-            opacity: _fade,
-            child: ScaleTransition(
-              scale: _scale,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 160,
-                    height: 160,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(36),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.25),
-                          blurRadius: 30,
-                          offset: const Offset(0, 10),
-                        ),
-                      ],
-                    ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(36),
-                      child: Image.asset(
-                        'assets/icon/app_icon.png',
-                        width: 160,
-                        height: 160,
-                        fit: BoxFit.cover,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  const Text(
-                    'Aimachi',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 36,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 2,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    '集合場所になるお店を、すぐ見つけよう。',
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.85),
-                      fontSize: 15,
-                      fontWeight: FontWeight.w400,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
+    // 視覚要素は廃止。iOS LaunchScreen → 単色画面 → onboarding/main へ即遷移。
+    return const Scaffold(
+      backgroundColor: AppColors.background,
+      body: SizedBox.shrink(),
     );
   }
 }

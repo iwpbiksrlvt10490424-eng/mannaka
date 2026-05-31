@@ -15,7 +15,6 @@
 //   _InfoCard のインライン行区切りも同様に SizedBox(height: 8) に変更する。
 
 import 'package:flutter/material.dart';
-import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mannaka/models/restaurant.dart';
@@ -58,18 +57,11 @@ void main() {
       await tester.pump();
 
       // ColoredBox は疑似Divider用途にしか使われていない。
-      // ※ flutter_map の FlutterMap ウィジェットは背景色用に ColoredBox を
-      //   1件内部使用するため、それを除いた数が 0 であることを確認する。
-      final allCount = tester.widgetList<ColoredBox>(
+      // restaurant_detail_screen は google_maps_flutter を使うが
+      // GoogleMap は内部に ColoredBox を露出しないため、全件カウント = 疑似Divider 件数。
+      final pseudoDividerCount = tester.widgetList<ColoredBox>(
         find.byType(ColoredBox),
       ).length;
-      final mapCount = tester.widgetList<ColoredBox>(
-        find.descendant(
-          of: find.byType(FlutterMap),
-          matching: find.byType(ColoredBox),
-        ),
-      ).length;
-      final pseudoDividerCount = allCount - mapCount;
 
       expect(
         pseudoDividerCount,

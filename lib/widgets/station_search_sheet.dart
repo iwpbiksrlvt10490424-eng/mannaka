@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../data/station_data.dart';
 import '../data/all_stations_data.dart';
 import '../data/station_furigana.dart';
@@ -22,10 +23,14 @@ class SelectedStation {
   final int? kIndex;
 }
 
-/// 駅を選択するためのボトムシート。
-/// [currentIndex] は現在選択中の駅インデックス（ハイライト表示用）。
-/// [favorites] はお気に入り駅リスト（上部チップに表示）。
-/// ポップ時に [SelectedStation] を返す。
+/// 駅選択シート（Yahoo!乗換案内スタイル）。
+///
+/// 設計のポイント:
+/// - ほぼフルスキャン（高さ ~96%）で集中して入力できる
+/// - 検索バーは大型・autofocus・クリアボタン
+/// - 検索未入力時は「お気に入り」+ 50音クイックフィルタ + 全駅一覧
+/// - 駅行は「駅名（大） + ふりがな（小・グレー）」を左、路線サブテキストを右下
+/// - 単一選択（タップ即決定）なので「確定」ボタンは置かない
 class StationSearchSheet extends StatefulWidget {
   const StationSearchSheet({
     super.key,
@@ -41,10 +46,26 @@ class StationSearchSheet extends StatefulWidget {
 }
 
 class _StationSearchSheetState extends State<StationSearchSheet> {
+  final TextEditingController _ctrl = TextEditingController();
   String _query = '';
+  String? _kanaFilter; // 50音クイックフィルタ（あ・か・さ・た・な・は・ま・や・ら・わ）
   List<StationCandidate> _apiResults = [];
   bool _isSearching = false;
   Timer? _debounce;
+
+  // 50音行ごとの先頭ひらがなセット（フィルタ判定用）
+  static const _kanaRows = <String, List<String>>{
+    'あ': ['あ', 'い', 'う', 'え', 'お'],
+    'か': ['か', 'き', 'く', 'け', 'こ', 'が', 'ぎ', 'ぐ', 'げ', 'ご'],
+    'さ': ['さ', 'し', 'す', 'せ', 'そ', 'ざ', 'じ', 'ず', 'ぜ', 'ぞ'],
+    'た': ['た', 'ち', 'つ', 'て', 'と', 'だ', 'ぢ', 'づ', 'で', 'ど'],
+    'な': ['な', 'に', 'ぬ', 'ね', 'の'],
+    'は': ['は', 'ひ', 'ふ', 'へ', 'ほ', 'ば', 'び', 'ぶ', 'べ', 'ぼ', 'ぱ', 'ぴ', 'ぷ', 'ぺ', 'ぽ'],
+    'ま': ['ま', 'み', 'む', 'め', 'も'],
+    'や': ['や', 'ゆ', 'よ'],
+    'ら': ['ら', 'り', 'る', 'れ', 'ろ'],
+    'わ': ['わ', 'を', 'ん'],
+  };
 
   // kStations の名前 → インデックスマップ
   static final Map<String, int> _kStationIndex = {
@@ -52,8 +73,6 @@ class _StationSearchSheetState extends State<StationSearchSheet> {
   };
 
   // ローカル全駅リスト（重複除去済み + 経路計算可能な駅のみ）
-  // kTransitGraph に存在しない駅は選んでも移動時間計算ができないため除外する。
-  // 検索 UX（インクリメンタル検索）はそのまま、表示候補のみ絞る。
   static final List<TokyoStation> _allLocalStations = () {
     final seen = <String>{};
     final result = <TokyoStation>[];
@@ -64,9 +83,27 @@ class _StationSearchSheetState extends State<StationSearchSheet> {
     return result;
   }();
 
-  // ローカル即時フィルタ（前方一致 → 中間一致の順でスコアリング、ふりがな対応）
+  // 50音フィルタ結果を行ごとに lazy キャッシュする（1000+駅×毎build を回避）
+  static final Map<String, List<TokyoStation>> _kanaCache = {};
+
+  List<TokyoStation> _kanaFiltered() {
+    if (_kanaFilter == null) return _allLocalStations;
+    return _kanaCache.putIfAbsent(_kanaFilter!, () {
+      final initials = _kanaRows[_kanaFilter]!;
+      return _allLocalStations.where((s) {
+        final furigana = kStationFurigana[s.name] ?? '';
+        if (furigana.isEmpty) return false;
+        return initials.any(furigana.startsWith);
+      }).toList();
+    });
+  }
+
+  // 検索クエリでの並べ替え＋（クエリ無しなら 50音フィルタ）の合成リスト
   List<TokyoStation> get _localFiltered {
-    if (_query.isEmpty) return _allLocalStations;
+    if (_query.isEmpty) {
+      // クエリ無し時：50音フィルタ結果（キャッシュ済み）をそのまま返す
+      return _kanaFiltered();
+    }
     final q = _query;
     // スコア: 1=名前前方一致, 2=ふりがな前方一致, 3=名前中間一致, 4=ふりがな中間一致
     final buckets = [<TokyoStation>[], <TokyoStation>[], <TokyoStation>[], <TokyoStation>[]];
@@ -89,6 +126,7 @@ class _StationSearchSheetState extends State<StationSearchSheet> {
     setState(() {
       _query = value;
       _apiResults = [];
+      if (value.isNotEmpty) _kanaFilter = null;
     });
     _debounce?.cancel();
     if (value.trim().isEmpty) {
@@ -106,9 +144,17 @@ class _StationSearchSheetState extends State<StationSearchSheet> {
     });
   }
 
+  void _toggleKana(String kana) {
+    HapticFeedback.selectionClick();
+    setState(() {
+      _kanaFilter = _kanaFilter == kana ? null : kana;
+    });
+  }
+
   @override
   void dispose() {
     _debounce?.cancel();
+    _ctrl.dispose();
     super.dispose();
   }
 
@@ -117,20 +163,17 @@ class _StationSearchSheetState extends State<StationSearchSheet> {
     final localFiltered = _localFiltered;
     final localNames = {for (final s in localFiltered) s.name};
 
-    // API結果のうちローカルにない駅を追加
     final apiOnly = _apiResults.where((c) => !localNames.contains(c.name));
 
-    final items = <_StationItem>[
+    return <_StationItem>[
       for (final s in localFiltered)
         _StationItem.fromLocal(s, _kStationIndex[s.name]),
-      for (final c in apiOnly)
-        _StationItem.fromApi(c),
+      for (final c in apiOnly) _StationItem.fromApi(c),
     ];
-    return items;
   }
 
   void _select(_StationItem item) {
-    // kIndex が確定している場合はそのまま、API経由は kIndex 解決済み
+    HapticFeedback.selectionClick();
     Navigator.pop(
       context,
       SelectedStation(
@@ -146,92 +189,124 @@ class _StationSearchSheetState extends State<StationSearchSheet> {
   Widget build(BuildContext context) {
     final merged = _mergedResults;
     final hasQuery = _query.isNotEmpty;
+    final mq = MediaQuery.of(context);
+    // ほぼフルスクリーン（96%）にしてタッチターゲットを増やす
+    final sheetHeight = mq.size.height * 0.96 - mq.viewInsets.bottom;
 
     return Container(
-      height: MediaQuery.of(context).size.height * 0.70,
+      height: sheetHeight,
       decoration: const BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       child: Column(
         children: [
-          const SizedBox(height: 8),
+          // ─── ヘッダー（X 閉じる + タイトル） ──────────────────────
           Container(
-            width: 36,
-            height: 4,
-            decoration: BoxDecoration(
-              color: Colors.grey.shade300,
-              borderRadius: BorderRadius.circular(2),
+            padding: EdgeInsets.fromLTRB(8, mq.padding.top * 0.3 + 8, 8, 8),
+            child: Row(
+              children: [
+                IconButton(
+                  icon: const Icon(Icons.close_rounded, size: 26),
+                  color: AppColors.primary,
+                  onPressed: () => Navigator.pop(context),
+                  tooltip: '閉じる',
+                ),
+                const Expanded(
+                  child: Text(
+                    '駅を選択',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 44),
+              ],
             ),
           ),
-          const SizedBox(height: 14),
-          const Text(
-            '最寄り駅を選択',
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
-            ),
-          ),
-          const SizedBox(height: 12),
+          // ─── 検索バー ─────────────────────────────────────────
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: TextField(
-              autofocus: true,
-              style: const TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+            child: Container(
+              decoration: BoxDecoration(
+                color: AppColors.background,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: AppColors.border),
               ),
-              decoration: InputDecoration(
-                hintText: '駅名を入力',
-                hintStyle: const TextStyle(
-                  fontSize: 20,
-                  color: AppColors.textTertiary,
-                  fontWeight: FontWeight.w500,
+              child: TextField(
+                controller: _ctrl,
+                autofocus: true,
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textPrimary,
                 ),
-                prefixIcon: const Icon(Icons.search,
-                    color: AppColors.primary, size: 32),
-                suffixIcon: _isSearching
-                    ? const Padding(
-                        padding: EdgeInsets.all(20),
-                        child: SizedBox(
-                          width: 22,
-                          height: 22,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: AppColors.primary,
+                decoration: InputDecoration(
+                  hintText: '駅名・路線名',
+                  hintStyle: TextStyle(
+                    fontSize: 16,
+                    color: Colors.grey.shade400,
+                    fontWeight: FontWeight.w500,
+                  ),
+                  prefixIcon: const Icon(Icons.search_rounded,
+                      color: AppColors.primary, size: 24),
+                  suffixIcon: _isSearching
+                      ? const Padding(
+                          padding: EdgeInsets.all(14),
+                          child: SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: AppColors.primary,
+                            ),
                           ),
-                        ),
-                      )
-                    : null,
-                filled: true,
-                fillColor: AppColors.background,
-                contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 14, vertical: 24),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide: const BorderSide(color: AppColors.border),
+                        )
+                      : hasQuery
+                          ? IconButton(
+                              icon: const Icon(Icons.cancel_rounded,
+                                  size: 20, color: AppColors.textTertiary),
+                              onPressed: () {
+                                _ctrl.clear();
+                                _onQueryChanged('');
+                              },
+                              tooltip: 'クリア',
+                            )
+                          : null,
+                  border: InputBorder.none,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 14),
                 ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide: const BorderSide(color: AppColors.border),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide:
-                      const BorderSide(color: AppColors.primary, width: 2.5),
-                ),
+                onChanged: _onQueryChanged,
               ),
-              onChanged: _onQueryChanged,
             ),
           ),
 
-          // お気に入り駅チップ（検索していないときのみ）
+          // ─── お気に入り駅チップ（検索未入力時のみ） ────────────────
           if (widget.favorites.isNotEmpty && !hasQuery) ...[
-            const SizedBox(height: 10),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+              child: Row(
+                children: [
+                  const Icon(Icons.star_rounded,
+                      size: 14, color: AppColors.primary),
+                  const SizedBox(width: 4),
+                  Text(
+                    'よく使う駅',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.grey.shade600,
+                      letterSpacing: 0.5,
+                    ),
+                  ),
+                ],
+              ),
+            ),
             SizedBox(
-              height: 36,
+              height: 38,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -241,6 +316,7 @@ class _StationSearchSheetState extends State<StationSearchSheet> {
                   final f = widget.favorites[i];
                   return GestureDetector(
                     onTap: () {
+                      HapticFeedback.selectionClick();
                       final (lat, lng) = kStationLatLng[f.stationIndex];
                       Navigator.pop(
                         context,
@@ -254,23 +330,23 @@ class _StationSearchSheetState extends State<StationSearchSheet> {
                     },
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 6),
+                          horizontal: 14, vertical: 6),
                       decoration: BoxDecoration(
                         color: AppColors.primaryLight,
-                        borderRadius: BorderRadius.circular(18),
+                        borderRadius: BorderRadius.circular(20),
                         border: Border.all(color: AppColors.primaryBorder),
                       ),
                       child: Row(
                         children: [
-                          const Icon(Icons.star,
-                              size: 12, color: AppColors.primary),
-                          const SizedBox(width: 4),
+                          const Icon(Icons.train_rounded,
+                              size: 14, color: AppColors.primary),
+                          const SizedBox(width: 5),
                           Text(
                             f.stationName,
                             style: const TextStyle(
                               color: AppColors.primary,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                         ],
@@ -280,30 +356,114 @@ class _StationSearchSheetState extends State<StationSearchSheet> {
                 },
               ),
             ),
+            const SizedBox(height: 8),
           ],
 
-          const SizedBox(height: 8),
-          const SizedBox(
-              height: 1, child: ColoredBox(color: Color(0xFFEEEEEE))),
-
-          // 件数 / ステータス表示
-          if (hasQuery)
+          // ─── 50音クイックフィルタ（検索未入力時のみ） ──────────────
+          if (!hasQuery) ...[
             Padding(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
               child: Row(
                 children: [
+                  Icon(Icons.sort_by_alpha_rounded,
+                      size: 14, color: Colors.grey.shade600),
+                  const SizedBox(width: 4),
                   Text(
-                    merged.isEmpty && !_isSearching
-                        ? '「$_query」は見つかりませんでした'
-                        : '${merged.length}件',
+                    '50音で絞り込み',
                     style: TextStyle(
-                        fontSize: 12, color: Colors.grey.shade500),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.grey.shade600,
+                      letterSpacing: 0.5,
+                    ),
                   ),
                 ],
               ),
             ),
+            SizedBox(
+              height: 40,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                itemCount: _kanaRows.keys.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 6),
+                itemBuilder: (_, i) {
+                  final kana = _kanaRows.keys.elementAt(i);
+                  final selected = _kanaFilter == kana;
+                  return GestureDetector(
+                    onTap: () => _toggleKana(kana),
+                    child: Container(
+                      width: 40,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color:
+                            selected ? AppColors.primary : AppColors.surface,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: selected
+                              ? AppColors.primary
+                              : const Color(0xFFD1D5DB),
+                        ),
+                      ),
+                      child: Text(
+                        kana,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                          color: selected
+                              ? Colors.white
+                              : AppColors.textPrimary,
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
 
+          // ─── 区切り + 件数 ───────────────────────────────────
+          const SizedBox(
+              height: 1, child: ColoredBox(color: Color(0xFFEEEEEE))),
+          Padding(
+            padding:
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: Row(
+              children: [
+                Text(
+                  merged.isEmpty && !_isSearching && hasQuery
+                      ? '「$_query」は見つかりませんでした'
+                      : '${merged.length}件',
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.grey.shade600),
+                ),
+                if (_kanaFilter != null && !hasQuery) ...[
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: AppColors.primaryLight,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      '「$_kanaFilter」行',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+
+          // ─── 結果リスト ───────────────────────────────────
           Expanded(
             child: merged.isEmpty && !_isSearching && hasQuery
                 ? Center(
@@ -330,7 +490,7 @@ class _StationSearchSheetState extends State<StationSearchSheet> {
                 : ListView.separated(
                     itemCount: merged.length,
                     separatorBuilder: (_, __) => const Padding(
-                      padding: EdgeInsets.only(left: 56),
+                      padding: EdgeInsets.only(left: 64),
                       child: SizedBox(
                           height: 1,
                           child: ColoredBox(color: Color(0xFFEEEEEE))),
@@ -339,53 +499,93 @@ class _StationSearchSheetState extends State<StationSearchSheet> {
                       final item = merged[i];
                       final isSelected = item.kIndex != null &&
                           widget.currentIndex == item.kIndex;
-                      return ListTile(
-                        contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 16, vertical: 2),
-                        leading: Container(
-                          width: 36,
-                          height: 36,
-                          decoration: BoxDecoration(
-                            color: isSelected
-                                ? AppColors.primary
-                                : AppColors.primary.withValues(alpha: 0.08),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          alignment: Alignment.center,
-                          child: Icon(
-                            Icons.train_rounded,
-                            size: 18,
-                            color: isSelected
-                                ? Colors.white
-                                : AppColors.primary,
-                          ),
-                        ),
-                        title: Text(
-                          item.name,
-                          style: TextStyle(
-                            fontWeight: isSelected
-                                ? FontWeight.w700
-                                : FontWeight.w500,
-                            color: isSelected
-                                ? AppColors.primary
-                                : AppColors.textPrimary,
-                            fontSize: 15,
-                          ),
-                        ),
-                        subtitle: item.line.isNotEmpty
-                            ? Text(
-                                item.line,
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: Colors.grey.shade500,
-                                ),
-                              )
-                            : null,
-                        trailing: isSelected
-                            ? const Icon(Icons.check_circle,
-                                color: AppColors.primary, size: 20)
-                            : null,
+                      final furigana = kStationFurigana[item.name] ?? '';
+                      return InkWell(
                         onTap: () => _select(item),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 12),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 40,
+                                height: 40,
+                                decoration: BoxDecoration(
+                                  color: isSelected
+                                      ? AppColors.primary
+                                      : AppColors.primary
+                                          .withValues(alpha: 0.08),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                alignment: Alignment.center,
+                                child: Icon(
+                                  Icons.train_rounded,
+                                  size: 20,
+                                  color: isSelected
+                                      ? Colors.white
+                                      : AppColors.primary,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Flexible(
+                                          child: Text(
+                                            item.name,
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.w800,
+                                              color: isSelected
+                                                  ? AppColors.primary
+                                                  : AppColors.textPrimary,
+                                              fontSize: 16,
+                                              letterSpacing: -0.3,
+                                            ),
+                                          ),
+                                        ),
+                                        if (furigana.isNotEmpty) ...[
+                                          const SizedBox(width: 8),
+                                          Text(
+                                            furigana,
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              color: Colors.grey.shade500,
+                                              fontWeight: FontWeight.w500,
+                                            ),
+                                          ),
+                                        ],
+                                      ],
+                                    ),
+                                    if (item.line.isNotEmpty) ...[
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        item.line,
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          color: Colors.grey.shade600,
+                                          fontWeight: FontWeight.w500,
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                              if (isSelected)
+                                const Icon(Icons.check_circle_rounded,
+                                    color: AppColors.primary, size: 22)
+                              else
+                                Icon(Icons.chevron_right_rounded,
+                                    color: Colors.grey.shade400, size: 22),
+                            ],
+                          ),
+                        ),
                       );
                     },
                   ),
@@ -418,9 +618,8 @@ class _StationItem {
   }
 
   factory _StationItem.fromApi(StationCandidate c) {
-    // kIndexは最近傍解決済みだが、駅名がkStationsと一致しない場合は
-    // ピン座標に別の駅の座標が使われてしまうのでnullにする
-    final isRealMatch = c.kIndex < kStations.length && kStations[c.kIndex] == c.name;
+    final isRealMatch =
+        c.kIndex < kStations.length && kStations[c.kIndex] == c.name;
     return _StationItem(
       name: c.name,
       lat: c.lat,
@@ -433,6 +632,6 @@ class _StationItem {
   final String name;
   final double lat;
   final double lng;
-  final String line; // 路線名（API由来のみ非空）
+  final String line;
   final int? kIndex;
 }

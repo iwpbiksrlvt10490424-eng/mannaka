@@ -76,8 +76,11 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen>
     _tab!.addListener(() {
       if (_tab!.indexIsChanging) return;
       final idx = _tab!.index;
-      if (idx < results.length) {
-        notifier.selectMeetingPointAndFetch(results[idx]);
+      // バグ4対応: クロージャに古い results を閉じ込めない。
+      // 再検索でタブ数が同じ(=リスナー未再構築)でも、常に最新の結果から駅を引く
+      final latest = ref.read(searchProvider).results;
+      if (idx < latest.length) {
+        notifier.selectMeetingPointAndFetch(latest[idx]);
       }
     });
   }
@@ -109,6 +112,9 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen>
         if (prev == true && next == false) {
           _tappedIds.clear();
           _entryIdByStation.clear();
+          // バグ4対応: 再検索完了時はタブを1位に戻す
+          // （前回検索のタブ位置・駅選択を新結果に持ち越さない）
+          if ((_tab?.index ?? 0) != 0) _tab?.index = 0;
         }
       },
     );
@@ -634,6 +640,7 @@ class _MeetingPointTab extends ConsumerStatefulWidget {
 }
 
 class _MeetingPointTabState extends ConsumerState<_MeetingPointTab> {
+  bool _isNavigatingToDetail = false; // 詳細画面への二重push防止
   final Set<String> _selectedCategories = {};
 
   // Score cache — invalidated when relevant state changes
@@ -663,6 +670,12 @@ class _MeetingPointTabState extends ConsumerState<_MeetingPointTab> {
       state.restaurantCategories.join(','),
       state.groupRelation ?? '',
       state.maxBudget,
+      // バグ15対応: scoreRestaurants が実際に使う全要素をキーに含める
+      state.timeSlot.index,
+      state.selectedDate?.millisecondsSinceEpoch ?? 0,
+      state.showFemaleFriendly,
+      state.centroidLat ?? 0,
+      state.centroidLng ?? 0,
       state.showPrivateRoom,
       state.showFreeDrink,
       state.excludeChains,
@@ -896,13 +909,19 @@ class _MeetingPointTabState extends ConsumerState<_MeetingPointTab> {
                             }
                             final s = scored[storeIdx];
                             void openDetail() {
+                              // 改善: 連打の二重push防止（モーダル同様の_isNavigatingパターン）
+                              if (_isNavigatingToDetail) return;
+                              _isNavigatingToDetail = true;
                               widget.onFirstDetailOpen(s.restaurant, widget.point);
-                              Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) => RestaurantDetailScreen(
-                                      restaurant: s.restaurant),
-                                ),
-                              );
+                              Navigator.of(context)
+                                  .push(
+                                    MaterialPageRoute(
+                                      builder: (_) => RestaurantDetailScreen(
+                                          restaurant: s.restaurant),
+                                    ),
+                                  )
+                                  .whenComplete(
+                                      () => _isNavigatingToDetail = false);
                             }
 
                             final id = s.restaurant.id;

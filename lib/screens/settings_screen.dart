@@ -716,6 +716,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ),
     );
     if (result != null) {
+      if (!context.mounted) return; // await後のref使用ガード（CLAUDE.mdルール）
       final idx = result.kIndex ?? LocationService.nearestStationIndex(result.lat, result.lng);
       ref.read(favoritesProvider.notifier).add(FavoriteStation(
             stationIndex: idx,

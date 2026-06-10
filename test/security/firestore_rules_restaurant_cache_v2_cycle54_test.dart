@@ -3,8 +3,8 @@
 //           (Security WARNING-1 / コスト直結のサイレント故障)
 //
 // 問題:
-//   iOS の RestaurantCacheService._collection = 'restaurant_cache_v2'、
-//   Cloud Functions の searchCache.ts IOS_COLLECTION = 'restaurant_cache_v2'
+//   iOS の RestaurantCacheService._collection = _currentCollectionName()、
+//   Cloud Functions の searchCache.ts IOS_COLLECTION = _currentCollectionName()
 //   へリネーム済みだが、firestore.rules には旧 `restaurant_cache` の
 //   ブロックしか存在しない（`restaurant_cache_v2` ブロックが無い）。
 //
@@ -34,6 +34,20 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'support/firestore_rules_helpers.dart';
 
+
+// 現行のコレクション名を単一の真実(サービス実装)から動的に取得する。
+// リネーム時にこのテストが「波及先の直し忘れ」を検出し続けるための設計。
+String _currentCollectionName() {
+  final src =
+      File('lib/services/restaurant_cache_service.dart').readAsStringSync();
+  final m =
+      RegExp(r"_collection = '(restaurant_cache_v\d+)'").firstMatch(src);
+  if (m == null) {
+    fail('restaurant_cache_service.dart から _collection 名を抽出できません');
+  }
+  return m.group(1)!;
+}
+
 void main() {
   group('セキュリティ — Firestore Rules restaurant_cache_v2 (Cycle 54)', () {
     late String rulesContent;
@@ -49,7 +63,7 @@ void main() {
     test(
         'firestore.rules に restaurant_cache_v2 パスが定義されているとき '
         'キャッシュ read/write がデフォルト deny に落ちない', () {
-      final hasV2Path = rulesContent.contains('/restaurant_cache_v2/');
+      final hasV2Path = rulesContent.contains('/${_currentCollectionName()}/');
 
       expect(
         hasV2Path,
@@ -76,7 +90,7 @@ void main() {
     test(
         'restaurant_cache_v2 ブロックが read 公開・write 認証必須のとき '
         '旧 restaurant_cache と同一の許可ポリシーになる', () {
-      final v2Block = extractMatchBlock(rulesContent, 'restaurant_cache_v2');
+      final v2Block = extractMatchBlock(rulesContent, _currentCollectionName());
 
       expect(
         v2Block,
@@ -152,7 +166,7 @@ void main() {
     test(
         'rules / service / searchCache.ts の三者でコレクション名が一致するとき '
         'リネーム漏れによるサイレント故障が再発しない', () {
-      const expectedCollection = 'restaurant_cache_v2';
+      final expectedCollection = _currentCollectionName();
 
       // (1) firestore.rules
       final rulesHasV2 = rulesContent.contains('/$expectedCollection/');

@@ -118,9 +118,12 @@ class HistoryNotifier extends Notifier<List<HistoryEntry>> {
   static const _prefsKey = 'search_history_v2';
   static const _maxEntries = 50;
 
+  /// 初期ロード完了の追跡（add/remove前に必ずawait＝ロード未完了時の上書き消失防止）
+  Future<void>? _loadFuture;
+
   @override
   List<HistoryEntry> build() {
-    _load();
+    _loadFuture = _load();
     return [];
   }
 
@@ -129,11 +132,18 @@ class HistoryNotifier extends Notifier<List<HistoryEntry>> {
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getString(_prefsKey);
       if (raw == null || raw.isEmpty) return;
-      final list = (jsonDecode(raw) as List)
-          .cast<Map<String, dynamic>>()
-          .map(HistoryEntry.fromJson)
-          .toList();
-      state = list;
+      // バグ3対応: 要素単位でparse。1件の破損で全件を失わない
+      // （以前は全件一括parseで、1件壊れると履歴全消滅→次回saveで物理上書き消去）
+      final entries = <HistoryEntry>[];
+      for (final e in (jsonDecode(raw) as List)) {
+        try {
+          entries.add(HistoryEntry.fromJson(e as Map<String, dynamic>));
+        } catch (err) {
+          developer.log('HistoryNotifier: 破損エントリをスキップ - $err',
+              name: 'HistoryNotifier');
+        }
+      }
+      state = entries;
     } catch (e) {
       developer.log(
         'HistoryNotifier: _load failed - ${e.runtimeType}',
@@ -218,6 +228,7 @@ class HistoryNotifier extends Notifier<List<HistoryEntry>> {
   }
 
   Future<void> remove(String id) async {
+    await _loadFuture; // ロード完了前の上書き消失防止
     try {
       final next = state.where((e) => e.id != id).toList();
       state = next;

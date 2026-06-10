@@ -16,6 +16,9 @@ class VotingScreen extends StatefulWidget {
 }
 
 class _VotingScreenState extends State<VotingScreen> {
+  // バグ14対応: StreamをsetStateごとに再生成しない（再購読でスピナー点滅していた）
+  late final Stream<DocumentSnapshot<Map<String, dynamic>>> _sessionStream =
+      VotingService.watchSession(widget.sessionId);
   String? _votedFor; // 投票済みのrestaurantId
   bool _voting = false;
   String? _selectedForDecision; // ホストが決定用に選択中のrestaurantId
@@ -123,7 +126,7 @@ class _VotingScreenState extends State<VotingScreen> {
         elevation: 0,
       ),
       body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-        stream: VotingService.watchSession(widget.sessionId),
+        stream: _sessionStream,
         builder: (context, snapshot) {
           if (!snapshot.hasData) {
             return const Center(child: CircularProgressIndicator());

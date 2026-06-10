@@ -107,7 +107,7 @@ class PlaceReviewsService {
           'fetchReviews HTTP ${res.statusCode} for "$name" body=${res.body.substring(0, res.body.length.clamp(0, 200))}',
           name: 'PlaceReviewsService',
         );
-        _cache[key] = const [];
+        // バグ11対応: HTTPエラーは負キャッシュしない（次回開時に再試行できる）
         return const [];
       }
       final data = jsonDecode(res.body) as Map<String, dynamic>;
@@ -134,13 +134,14 @@ class PlaceReviewsService {
       // Firestore に書き込み（fire-and-forget）。失敗してもユーザー操作は妨げない。
       _storeInFirestore(key, result).ignore();
       return result;
+    // 縮退OK: レビューは補助情報。失敗時は欄を出さないだけで本体機能を偽装しない
     } catch (e) {
       developer.log(
         'fetchReviews failed - ${e.runtimeType}',
         name: 'PlaceReviewsService',
         error: e,
       );
-      _cache[key] = const [];
+      // バグ11対応: 例外も負キャッシュしない（セッション中「口コミなし」固定を防ぐ）
       return const [];
     }
   }
@@ -167,6 +168,7 @@ class PlaceReviewsService {
       return raw
           .map((r) => PlaceReview._fromJsonPlain(r as Map<String, dynamic>))
           .toList();
+    // 縮退OK: レビューは補助情報。失敗時は欄を出さないだけで本体機能を偽装しない
     } catch (_) {
       return null;
     }
@@ -184,6 +186,7 @@ class PlaceReviewsService {
             'reviews': reviews.map((r) => r._toJsonPlain()).toList(),
           })
           .timeout(const Duration(seconds: 3));
+    // 縮退OK: レビューは補助情報。失敗時は欄を出さないだけで本体機能を偽装しない
     } catch (_) {
       // 書き込み失敗は無視（次回 API ヒットで再試行される）。
     }

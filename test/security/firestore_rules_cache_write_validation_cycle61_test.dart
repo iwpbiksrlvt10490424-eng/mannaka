@@ -72,6 +72,19 @@ Set<String> _extractSetPayloadKeys(String serviceContent) {
       .toSet();
 }
 
+
+// 現行コレクション名を単一の真実(サービス実装)から動的取得（リネーム追従）
+String _currentCacheCollection() {
+  final src =
+      File('lib/services/restaurant_cache_service.dart').readAsStringSync();
+  final m =
+      RegExp(r"_collection = '(restaurant_cache_v\d+)'").firstMatch(src);
+  if (m == null) {
+    fail('restaurant_cache_service.dart から _collection 名を抽出できません');
+  }
+  return m.group(1)!;
+}
+
 void main() {
   late String rulesContent;
 
@@ -92,7 +105,7 @@ void main() {
     test(
         'write ルールに keys().hasOnly があるとき '
         '想定外フィールド注入がルールレベルで遮断される', () {
-      final block = extractMatchBlock(rulesContent, 'restaurant_cache_v2');
+      final block = extractMatchBlock(rulesContent, _currentCacheCollection());
       expect(block, isNotNull,
           reason: 'restaurant_cache_v2 の match ブロックが見つかりません。');
       final normalized = normalizeWhitespace(block!);
@@ -116,7 +129,7 @@ void main() {
     test(
         'hasOnly が許可するキーが {restaurants, cached_at} に一致するとき '
         '過不足ないキー形状が凍結される', () {
-      final block = extractMatchBlock(rulesContent, 'restaurant_cache_v2');
+      final block = extractMatchBlock(rulesContent, _currentCacheCollection());
       expect(block, isNotNull);
       final keys = _extractHasOnlyKeys(block!);
 
@@ -136,7 +149,7 @@ void main() {
     test(
         'restaurants が is list で検証されるとき '
         'list 以外を書いて reader のパースを破壊できない', () {
-      final block = extractMatchBlock(rulesContent, 'restaurant_cache_v2');
+      final block = extractMatchBlock(rulesContent, _currentCacheCollection());
       expect(block, isNotNull);
       final normalized = normalizeWhitespace(block!);
 
@@ -155,7 +168,7 @@ void main() {
     test(
         'cached_at が is timestamp で検証されるとき '
         'タイムスタンプ以外の混入を弾く', () {
-      final block = extractMatchBlock(rulesContent, 'restaurant_cache_v2');
+      final block = extractMatchBlock(rulesContent, _currentCacheCollection());
       expect(block, isNotNull);
       final normalized = normalizeWhitespace(block!);
 
@@ -173,7 +186,7 @@ void main() {
     test(
         '正規 writer の set ペイロードキーが hasOnly 許可集合と完全一致するとき '
         '正規書込が ACCEPT され続ける（キャッシュ全拒否→API 課金増を防ぐ）', () {
-      final block = extractMatchBlock(rulesContent, 'restaurant_cache_v2');
+      final block = extractMatchBlock(rulesContent, _currentCacheCollection());
       expect(block, isNotNull);
       final ruleKeys = _extractHasOnlyKeys(block!);
 
@@ -208,7 +221,7 @@ void main() {
     test(
         'write が認証必須（request.auth != null）を温存しているとき '
         '無認証書込への退行が無い（リグレッション凍結）', () {
-      final block = extractMatchBlock(rulesContent, 'restaurant_cache_v2');
+      final block = extractMatchBlock(rulesContent, _currentCacheCollection());
       expect(block, isNotNull);
       final normalized = normalizeWhitespace(block!);
 
@@ -232,7 +245,7 @@ void main() {
     test(
         'read が if true を温存しているとき '
         'キャッシュ公開 read が壊れない（リグレッション凍結）', () {
-      final block = extractMatchBlock(rulesContent, 'restaurant_cache_v2');
+      final block = extractMatchBlock(rulesContent, _currentCacheCollection());
       expect(block, isNotNull);
       expect(
         normalizeWhitespace(block!).contains('allow read: if true'),
@@ -245,7 +258,7 @@ void main() {
     test(
         'array 要素反復・サイズ cap を付けていないとき '
         'Cycle 54 型のサイレント故障源を作らない', () {
-      final block = extractMatchBlock(rulesContent, 'restaurant_cache_v2');
+      final block = extractMatchBlock(rulesContent, _currentCacheCollection());
       expect(block, isNotNull);
       final normalized = normalizeWhitespace(block!);
 

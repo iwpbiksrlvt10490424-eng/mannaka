@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math' as math;
 import 'package:http/http.dart' as http;
 import '../data/station_data.dart';
@@ -23,7 +24,10 @@ class StationSearchService {
           '$_base?method=getStations&name=${Uri.encodeComponent(q)}');
       final res =
           await http.get(uri).timeout(const Duration(seconds: 5));
-      if (res.statusCode != 200) return [];
+      if (res.statusCode != 200) {
+        // サーバエラーは「0件」ではない（シート側で縮退通知を出す）
+        throw HttpException('StationSearch HTTP ${res.statusCode}');
+      }
 
       final body = jsonDecode(res.body) as Map<String, dynamic>;
       final stations =
@@ -44,8 +48,9 @@ class StationSearchService {
             name: name, line: line, lat: lat, lng: lng, kIndex: kIdx));
       }
       return results;
-    } catch (_) {
-      return [];
+    } catch (e) {
+      // 失敗を空配列で偽装しない（根治ルール: エラーは伝搬し、UI層で縮退を明示する）
+      rethrow;
     }
   }
 

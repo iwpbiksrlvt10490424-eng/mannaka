@@ -47,6 +47,7 @@ class GeocodingService {
         name: 'GeocodingService',
       );
       return (lat, lng);
+    // 縮退OK: 失敗時は呼び出し側がローカル座標表にフォールバックする
     } catch (e) {
       developer.log(
         '[Geocoding] 例外: ${e.runtimeType}',

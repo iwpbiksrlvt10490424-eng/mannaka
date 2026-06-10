@@ -15,23 +15,48 @@ class RestaurantCacheService {
   // コレクション名に v2 を付けて旧キャッシュを実質無効化。
   // 旧 restaurant_cache には 5 枚分の Photo URL が保存されているため、
   // 表示時に旧 URL が読まれて課金される問題を回避する。
-  static const _collection = 'restaurant_cache_v2';
+  // v3: キーに絞り込み条件(予算/個室/飲み放題/ランチ)を含める修正に伴い世代交代。
+  // v2には「条件付き検索の痩せた結果」が条件なしキーで30日汚染されているため参照しない。
+  static const _collection = 'restaurant_cache_v3';
   static const _ttlMinutes = 30 * 24 * 60; // 30日 = 43200分
   static const _readTimeout = Duration(seconds: 5);
   static const _writeTimeout = Duration(seconds: 3);
 
   /// ~100m granularity (3 decimal places)
-  static String _cacheKey(double lat, double lng, {String? genre}) {
+  /// バグ1対応: 絞り込み条件をキーに含める（条件違いの結果を同キーで共有しない）
+  static String _cacheKey(double lat, double lng,
+      {String? genre,
+      int maxBudget = 0,
+      bool privateRoom = false,
+      bool freeDrink = false,
+      bool lunch = false}) {
     final rLat = (lat * 1000).round();
     final rLng = (lng * 1000).round();
-    return genre != null ? '${rLat}_${rLng}_$genre' : '${rLat}_$rLng';
+    final base = genre != null ? '${rLat}_${rLng}_$genre' : '${rLat}_$rLng';
+    final flags = [
+      if (maxBudget > 0) 'b$maxBudget',
+      if (privateRoom) 'pr',
+      if (freeDrink) 'fd',
+      if (lunch) 'lc',
+    ];
+    return flags.isEmpty ? base : '${base}_${flags.join('_')}';
   }
 
-  static Future<List<Restaurant>?> get(double lat, double lng, {String? genre}) async {
+  static Future<List<Restaurant>?> get(double lat, double lng,
+      {String? genre,
+      int maxBudget = 0,
+      bool privateRoom = false,
+      bool freeDrink = false,
+      bool lunch = false}) async {
     try {
       final doc = await _db
           .collection(_collection)
-          .doc(_cacheKey(lat, lng, genre: genre))
+          .doc(_cacheKey(lat, lng,
+              genre: genre,
+              maxBudget: maxBudget,
+              privateRoom: privateRoom,
+              freeDrink: freeDrink,
+              lunch: lunch))
           .get()
           .timeout(_readTimeout);
       if (!doc.exists) return null;
@@ -43,6 +68,7 @@ class RestaurantCacheService {
       return list
           .map((e) => Restaurant.fromJson(e as Map<String, dynamic>))
           .toList();
+    // 縮退OK: キャッシュ読み失敗→APIから取得する正規フォールバックがある
     } catch (e) {
       developer.log(
         'RestaurantCacheService.get: ${e.runtimeType}',
@@ -53,16 +79,27 @@ class RestaurantCacheService {
     }
   }
 
-  static Future<void> set(double lat, double lng, List<Restaurant> restaurants, {String? genre}) async {
+  static Future<void> set(double lat, double lng, List<Restaurant> restaurants,
+      {String? genre,
+      int maxBudget = 0,
+      bool privateRoom = false,
+      bool freeDrink = false,
+      bool lunch = false}) async {
     try {
       await _db
           .collection(_collection)
-          .doc(_cacheKey(lat, lng, genre: genre))
+          .doc(_cacheKey(lat, lng,
+              genre: genre,
+              maxBudget: maxBudget,
+              privateRoom: privateRoom,
+              freeDrink: freeDrink,
+              lunch: lunch))
           .set({
             'restaurants': restaurants.map((r) => r.toJson()).toList(),
             'cached_at': FieldValue.serverTimestamp(),
           })
           .timeout(_writeTimeout);
+    // 縮退OK: キャッシュ読み失敗→APIから取得する正規フォールバックがある
     } catch (e) {
       developer.log(
         'RestaurantCacheService.set: ${e.runtimeType}',

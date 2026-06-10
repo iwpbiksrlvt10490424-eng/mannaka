@@ -234,7 +234,7 @@ class SearchState {
       maxBudget: maxBudget,
       occasion: occasion != Occasion.none ? occasion.label : null,
       groupRelation: groupRelation,
-      selectedDate: selectedDate, // 日付指定時は予約可能店舗のみ表示
+      selectedDate: selectedDate, // 日付指定はスコアで優遇（ハード除外はしない: midpoint_service参照）
     );
   }
 
@@ -404,14 +404,33 @@ class SearchNotifier extends Notifier<SearchState> {
   static String _clampNickname(String nickname) =>
       nickname.characters.take(12).toString();
 
-  Future<void> _autoFillHomeStation() async {
+
+  /// バグ7対応: ホーム駅の適用は「保存済みGeocoding座標(name/lat/lng)」を最優先。
+  /// int(home_station)は kStations の最寄り代理値のことがあり、それだけで復元すると
+  /// 中目黒→恵比寿のように駅が静かにすり替わる（CLAUDE.md既知クラス）。
+  Future<void> _applyHomeStationTo(String participantId) async {
     final prefs = await SharedPreferences.getInstance();
+    final name = prefs.getString('home_station_name');
+    final lat = prefs.getDouble('home_station_lat');
+    final lng = prefs.getDouble('home_station_lng');
+    if (name != null && name.isNotEmpty && lat != null && lng != null) {
+      setStationWithCoords(participantId, name, lat, lng);
+      return;
+    }
+    // 旧データ用フォールバック（int のみ保存されていた世代）
     final homeIdx = prefs.getInt('home_station');
-    if (homeIdx == null || homeIdx >= kStations.length) return;
+    if (homeIdx != null && homeIdx < kStations.length) {
+      setStation(participantId, homeIdx, kStations[homeIdx]);
+    }
+  }
+
+  Future<void> _autoFillHomeStation() async {
     if (state.participants.isEmpty) return;
     final first = state.participants.first;
-    if (first.stationIndex != null) return; // 既にセット済み
-    setStation(first.id, homeIdx, kStations[homeIdx]);
+    if (first.stationIndex != null || first.stationName != null) {
+      return; // 既にセット済み
+    }
+    await _applyHomeStationTo(first.id);
   }
 
   /// マイページで設定されたニックネームを「自分」の名前に反映。
@@ -606,7 +625,10 @@ class SearchNotifier extends Notifier<SearchState> {
   }
 
   void setMaxBudget(int budget) {
-    state = state.copyWith(maxBudget: budget);
+    // 改善5: サーバーサイド条件変更は駅別キャッシュを無効化
+    state = state.copyWith(
+        maxBudget: budget,
+        restaurantCache: const <String, List<Restaurant>>{});
   }
 
   void setDate(DateTime? date) {
@@ -703,7 +725,15 @@ class SearchNotifier extends Notifier<SearchState> {
           '[Search] centroid: (${centroid.$1}, ${centroid.$2}), genre: $selectedGenre',
           name: 'SearchNotifier',
         );
-        final cached = await RestaurantCacheService.get(centroid.$1, centroid.$2, genre: selectedGenre);
+        final cached = await RestaurantCacheService.get(
+          centroid.$1,
+          centroid.$2,
+          genre: selectedGenre,
+          maxBudget: state.maxBudget,
+          privateRoom: state.showPrivateRoom,
+          freeDrink: state.showFreeDrink,
+          lunch: state.occasion.filterLunch || state.timeSlot == TimeSlot.lunch,
+        );
         developer.log(
           '[Search] cache: ${cached?.length ?? "null"}件',
           name: 'SearchNotifier',
@@ -766,10 +796,16 @@ class SearchNotifier extends Notifier<SearchState> {
           // 1検索あたり Text Search 3コール (¥14) を恒久的に削減。
 
           // Firestore キャッシュへ保存（fire-and-forget）。
-          if (hotpepperRestaurants.isNotEmpty) {
+          // バグ2対応: 片側APIでも失敗していたら保存しない（不完全な結果を30日固定しない）
+          if (hotpepperRestaurants.isNotEmpty && !hpFailed && !gpFailed) {
             RestaurantCacheService.set(centroid.$1, centroid.$2,
                     hotpepperRestaurants,
-                    genre: selectedGenre)
+                    genre: selectedGenre,
+                    maxBudget: state.maxBudget,
+                    privateRoom: state.showPrivateRoom,
+                    freeDrink: state.showFreeDrink,
+                    lunch: state.occasion.filterLunch ||
+                        state.timeSlot == TimeSlot.lunch)
                 .ignore();
           }
         }
@@ -852,8 +888,16 @@ class SearchNotifier extends Notifier<SearchState> {
     state = state.copyWith(selectedMeetingPoint: point);
   }
 
+  /// タブ取得のレース対策（バグ6）: 最後に開始した取得だけが表示を更新できる
+  int _tabFetchGeneration = 0;
+
   Future<void> selectMeetingPointAndFetch(MeetingPoint point,
       {bool forceRefresh = false}) async {
+    final generation = ++_tabFetchGeneration;
+    // バグ5対応: 失敗時にロールバックするため、変更前の表示状態を控える
+    final prevPoint = state.selectedMeetingPoint;
+    final prevLat = state.centroidLat;
+    final prevLng = state.centroidLng;
     // 選択中駅の座標を centroid として更新する
     // （distanceKm・scoreRestaurants の基準点を選択駅に合わせる）
     final lat = point.lat;
@@ -866,6 +910,7 @@ class SearchNotifier extends Notifier<SearchState> {
         hotpepperRestaurants: state.restaurantCache[point.stationName]!,
         centroidLat: lat,
         centroidLng: lng,
+        clearError: true, // バグ10対応: 成功経路で前のエラーバナーを消す
       );
       return; // instant, no network call
     }
@@ -922,22 +967,30 @@ class SearchNotifier extends Notifier<SearchState> {
       final restaurants = _mergeRestaurants(both[0], both[1]);
       if (restaurants.isEmpty && (hpFailed || gpFailed)) {
         // 監査E-1/D-1対応: 失敗由来の0件はエラー提示し、負のキャッシュを作らない
-        // （以前はここで空配列がキャッシュされ、そのタブが永久に0件になっていた）
+        // バグ5対応: 表示状態を取得前にロールバック（前の駅の店を新駅として見せない）
         state = state.copyWith(
           isCalculating: false,
           errorMessage: 'お店の取得に失敗しました。通信状況を確認してください。',
+          selectedMeetingPoint: prevPoint,
+          centroidLat: prevLat,
+          centroidLng: prevLng,
         );
         return;
       }
-      // 正常時のみキャッシュ（空の正常応答もキャッシュしない=次回タップで再試行）
+      // バグ6対応: 自分より新しい取得が始まっていたら表示を触らない（後着の上書き禁止）
+      if (generation != _tabFetchGeneration) return;
+      // バグ8/9対応: 両API成功時のみキャッシュ（正常0件も含めて保存し、
+      // 「キャッシュに無い=取得中」という誤推論で永久スケルトンにならないようにする）。
+      // 部分失敗時は保存しない=次回タップで自動再試行。
       final newCache = Map<String, List<Restaurant>>.from(state.restaurantCache);
-      if (restaurants.isNotEmpty) {
+      if (!hpFailed && !gpFailed) {
         newCache[point.stationName] = restaurants;
       }
       state = state.copyWith(
         hotpepperRestaurants: restaurants,
         restaurantCache: newCache,
         isCalculating: false,
+        clearError: true, // バグ10対応
       );
     } on SocketException catch (e) {
       developer.log(
@@ -948,6 +1001,9 @@ class SearchNotifier extends Notifier<SearchState> {
       state = state.copyWith(
         isCalculating: false,
         errorMessage: 'オフラインです。ネット接続を確認してください。',
+        selectedMeetingPoint: prevPoint, // バグ5対応: ロールバック
+        centroidLat: prevLat,
+        centroidLng: prevLng,
       );
     } on TimeoutException catch (e) {
       developer.log(
@@ -958,6 +1014,9 @@ class SearchNotifier extends Notifier<SearchState> {
       state = state.copyWith(
         isCalculating: false,
         errorMessage: '通信がタイムアウトしました。もう一度お試しください。',
+        selectedMeetingPoint: prevPoint, // バグ5対応: ロールバック
+        centroidLat: prevLat,
+        centroidLng: prevLng,
       );
     } catch (e) {
       developer.log(
@@ -968,6 +1027,9 @@ class SearchNotifier extends Notifier<SearchState> {
       state = state.copyWith(
         isCalculating: false,
         errorMessage: 'エラーが発生しました。もう一度お試しください。',
+        selectedMeetingPoint: prevPoint, // バグ5対応: ロールバック
+        centroidLat: prevLat,
+        centroidLng: prevLng,
       );
     }
   }
@@ -1012,11 +1074,19 @@ class SearchNotifier extends Notifier<SearchState> {
   }
 
   void setPrivateRoom(bool value) {
-    state = state.copyWith(showPrivateRoom: value);
+    // 改善5: サーバーサイド絞り込み条件の変更は駅別キャッシュを無効化
+    // （旧条件で取得した結果をタブ切替で見せない。再検索で再取得される）
+    state = state.copyWith(
+        showPrivateRoom: value,
+        restaurantCache: const <String, List<Restaurant>>{});
   }
 
   void setFreeDrink(bool value) {
-    state = state.copyWith(showFreeDrink: value);
+    // 改善5: サーバーサイド絞り込み条件の変更は駅別キャッシュを無効化
+    // （旧条件で取得した結果をタブ切替で見せない。再検索で再取得される）
+    state = state.copyWith(
+        showFreeDrink: value,
+        restaurantCache: const <String, List<Restaurant>>{});
   }
 
   void setExcludeChains(bool value) {
@@ -1073,7 +1143,15 @@ class SearchNotifier extends Notifier<SearchState> {
     // は先頭9件にクランプし、addParticipant と同じ不変条件をデータ層で統一する。
     final clamped =
         names.length > _maxParticipants ? names.take(_maxParticipants).toList() : names;
-    final participants = clamped.asMap().entries.map((e) =>
+    // バグ16対応: 同名は " (2)" で一意化（updateParticipantName と同ポリシー）。
+    // participantTimes は名前キーのため、同名のままだと移動時間が後勝ち上書きで消える。
+    final seenNames = <String, int>{};
+    final uniqueNames = clamped.map((n) {
+      final count = (seenNames[n] ?? 0) + 1;
+      seenNames[n] = count;
+      return count == 1 ? n : '$n ($count)';
+    }).toList();
+    final participants = uniqueNames.asMap().entries.map((e) =>
       Participant(id: '${e.key + 1}', name: e.value),
     ).toList();
     state = state.copyWith(
@@ -1108,13 +1186,10 @@ class SearchNotifier extends Notifier<SearchState> {
       }
     }
     // 自分（先頭参加者）に駅が設定されていない場合はホーム駅を適用
-    final prefs = await SharedPreferences.getInstance();
-    final homeIdx = prefs.getInt('home_station');
-    if (homeIdx == null || homeIdx >= kStations.length) return;
     if (state.participants.isEmpty) return;
     final first = state.participants.first;
-    if (first.stationIndex == null) {
-      setStation(first.id, homeIdx, kStations[homeIdx]);
+    if (first.stationIndex == null && first.stationName == null) {
+      await _applyHomeStationTo(first.id); // バグ7対応: 座標優先で復元
     }
   }
 }

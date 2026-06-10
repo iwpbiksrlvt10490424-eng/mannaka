@@ -95,6 +95,7 @@ class AnalyticsService {
         'genre': genre,
         'budget': budget,
       });
+    // 縮退OK: 分析ログは本体機能でない。失敗しても検索体験に影響させない
     } catch (e) {
       developer.log(
         'Analytics.logSearch: ${e.runtimeType}',
@@ -133,6 +134,7 @@ class AnalyticsService {
         'rank': rank,
         'price_range': priceRange,
       });
+    // 縮退OK: 分析ログは本体機能でない。失敗しても検索体験に影響させない
     } catch (e) {
       developer.log(
         'Analytics.logRestaurantClick: ${e.runtimeType}',
@@ -169,6 +171,7 @@ class AnalyticsService {
         'category': category,
         'area': area,
       });
+    // 縮退OK: 分析ログは本体機能でない。失敗しても検索体験に影響させない
     } catch (e) {
       developer.log(
         'Analytics.logReservationTap: ${e.runtimeType}',
@@ -318,6 +321,7 @@ class AnalyticsService {
           .entries
           .map((e) => RankingEntry.fromMap(e.value.data(), e.key + 1))
           .toList();
+    // 縮退OK: ランキングは付加コンテンツ。失敗時は空表示で本体機能に影響しない
     } catch (e) {
       developer.log(
         'Analytics.fetchRanking: ${e.runtimeType}',

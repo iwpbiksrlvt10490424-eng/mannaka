@@ -122,10 +122,13 @@ class _StationSearchSheetState extends State<StationSearchSheet> {
     return [...buckets[0], ...buckets[1], ...buckets[2], ...buckets[3]];
   }
 
+  bool _apiFailed = false;
+
   void _onQueryChanged(String value) {
     setState(() {
       _query = value;
       _apiResults = [];
+      _apiFailed = false;
       if (value.isNotEmpty) _kanaFilter = null;
     });
     _debounce?.cancel();
@@ -135,10 +138,20 @@ class _StationSearchSheetState extends State<StationSearchSheet> {
     }
     setState(() => _isSearching = true);
     _debounce = Timer(const Duration(milliseconds: 400), () async {
-      final results = await StationSearchService.search(value.trim());
+      // 縮退OK: API失敗時はローカル437駅のみで継続するが、偽装せず明示する
+      List<StationCandidate> results = const [];
+      var failed = false;
+      try {
+        results = await StationSearchService.search(value.trim());
+      } catch (_) {
+        failed = true;
+      }
       if (!mounted) return;
+      // バグ12対応: 入力が進んでいたら古い応答を捨てる（後着の上書き防止）
+      if (value.trim() != _query.trim()) return;
       setState(() {
         _apiResults = results;
+        _apiFailed = failed;
         _isSearching = false;
       });
     });
@@ -189,6 +202,22 @@ class _StationSearchSheetState extends State<StationSearchSheet> {
   Widget build(BuildContext context) {
     final merged = _mergedResults;
     final hasQuery = _query.isNotEmpty;
+    // API失敗時の縮退通知（偽装しない: ローカル候補のみである旨を明示）
+    final apiFailNotice = (_apiFailed && hasQuery)
+        ? Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
+            child: Row(children: [
+              Icon(Icons.cloud_off_rounded,
+                  size: 14, color: Colors.orange.shade700),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text('オンライン検索に失敗。主要駅の候補のみ表示しています',
+                    style: TextStyle(
+                        fontSize: 11, color: Colors.orange.shade700)),
+              ),
+            ]),
+          )
+        : const SizedBox.shrink();
     final mq = MediaQuery.of(context);
     // キーボード上端ピッタリまで使う:
     // - 上端: status bar 直下に 16px 余裕
@@ -434,6 +463,7 @@ class _StationSearchSheetState extends State<StationSearchSheet> {
           ],
 
           // ─── 区切り + 件数 ───────────────────────────────────
+          apiFailNotice,
           const SizedBox(
               height: 1, child: ColoredBox(color: Color(0xFFEEEEEE))),
           Padding(

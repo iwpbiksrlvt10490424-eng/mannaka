@@ -371,7 +371,7 @@ service cloud.firestore {
     // 飲食店検索結果のキャッシュ v2（公開情報、service/Functions のリネーム先）
     // write は top-level キー形状 + 型を固定し、想定外フィールド注入と
     // restaurants への list 以外の書込（reader のパース破壊）を遮断する。
-    match /restaurant_cache_v2/{document=**} {
+    match /restaurant_cache_v3/{document=**} {
       allow read: if true;
       allow write: if request.auth != null
           && request.resource.data.keys().hasOnly(['restaurants', 'cached_at'])

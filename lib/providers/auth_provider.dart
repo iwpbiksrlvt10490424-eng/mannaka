@@ -1,5 +1,4 @@
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 /// Firebase Auth のUIDを返す。
 /// 匿名ログインが無効な場合はデバイス固有IDにフォールバック。
@@ -13,12 +12,10 @@ Future<String> ensureUid() async {
     final cred = await FirebaseAuth.instance.signInAnonymously();
     return cred.user!.uid;
   } catch (_) {
-    // 匿名認証が無効の場合 → SharedPreferencesにデバイスIDを保存して使う
-    final prefs = await SharedPreferences.getInstance();
-    final stored = prefs.getString('_device_uid');
-    if (stored != null) return stored;
-    final newId = 'device_${DateTime.now().millisecondsSinceEpoch}';
-    await prefs.setString('_device_uid', newId);
-    return newId;
+    // バグ13対応(ダミー値禁止): 偽UIDを返さない。
+    // 旧実装の device_xxx は firestore.rules (request.auth必須) で必ず
+    // permission-denied になる「機能しない嘘の値」で、全クラウド機能の
+    // 無音失敗を隠蔽していた。失敗は失敗として呼び出し側に伝える。
+    rethrow;
   }
 }

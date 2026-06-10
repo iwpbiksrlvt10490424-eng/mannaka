@@ -200,7 +200,10 @@ class HotpepperService {
     ].where((t) => t.isNotEmpty).toList();
 
     return Restaurant(
-      id: s['id']?.toString() ?? '',
+      // 改善: id欠落時は''で衝突させず決定的な代替キーを生成（LINE選択・履歴の誤連動防止）
+      id: (s['id']?.toString().isNotEmpty ?? false)
+          ? s['id'].toString()
+          : 'hp_${s['lat']}_${s['lng']}_${(s['name'] ?? '').hashCode}',
       name: s['name']?.toString() ?? '',
       stationIndex: stationIdx,
       category: category,

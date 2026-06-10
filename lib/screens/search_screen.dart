@@ -582,6 +582,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     );
 
     if (result != null) {
+      if (!mounted) return; // await後のref使用ガード（CLAUDE.mdルール）
       if (result.kIndex != null) {
         // kStations に含まれる駅
         ref

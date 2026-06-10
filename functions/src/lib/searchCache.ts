@@ -7,14 +7,16 @@
 //   - 自前コレクション: `search_midpoint_cache_v1`
 //   - 粒度: ~300m（緯度経度を `*333` で丸める）。100m から粗くして共有率を上げる
 //   - TTL: 90 日（30 → 90 で命中率向上）
-//   - 加えて、iOS の `restaurant_cache_v2`（粒度 100m, List<Restaurant> JSON）を
+//   - 加えて、iOS の `restaurant_cache_v3`（粒度 100m, List<Restaurant> JSON）を
 //     副次キャッシュとして読み、ヒットしたら MergedShop に変換して返す。
 //     これで iOS と Web がキャッシュを共有する効果が出る（書き込みは別系統）。
 
 import * as admin from 'firebase-admin';
 
 const SELF_COLLECTION = 'search_midpoint_cache_v1';
-const IOS_COLLECTION = 'restaurant_cache_v2';
+// v3: iOS側がキャッシュキーに絞り込み条件を含める修正(2026-06-10)に伴い世代交代。
+// Webは無条件検索のみなので、フラグなしのベースキー（従来形式）がそのまま一致する。
+const IOS_COLLECTION = 'restaurant_cache_v3';
 const TTL_MS = 90 * 24 * 60 * 60 * 1000; // 90 日
 
 /**

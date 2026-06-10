@@ -29,12 +29,16 @@ class GroupNotifier extends Notifier<List<SavedGroup>> {
     try {
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getStringList(_key) ?? [];
-      state = raw
-          .map((s) =>
-              SavedGroup.fromJson(jsonDecode(s) as Map<String, dynamic>))
-          .toList();
+      // バグ3対応: 要素単位parse。1件破損で全グループを失わない
+      final groups = <SavedGroup>[];
+      for (final item in raw) {
+        try {
+          groups.add(SavedGroup.fromJson(jsonDecode(item) as Map<String, dynamic>));
+        } catch (_) {/* 破損エントリのみスキップ */}
+      }
+      state = groups;
     } catch (_) {
-      state = [];
+      // 縮退OK: prefs自体の読込失敗。既存stateを保持（[]上書きで消さない）
     }
   }
 

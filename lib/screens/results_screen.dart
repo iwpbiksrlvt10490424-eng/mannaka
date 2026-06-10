@@ -857,7 +857,10 @@ class _MeetingPointTabState extends ConsumerState<_MeetingPointTab> {
                               if (widget.state.excludeChains) 'チェーン店を除外',
                               if (widget.state.reservableOnly) '予約可のみ',
                             ],
-                            onRetry: () => widget.notifier.calculate(),
+                            // タブ文脈の再試行は「この駅だけ強制再取得」（全体再計算より速い）
+                            onRetry: () => widget.notifier
+                                .selectMeetingPointAndFetch(widget.point,
+                                    forceRefresh: true),
                             onClearAll: () {
                               setState(() => _selectedCategories.clear());
                               widget.notifier.clearAllFiltersAndRecalculate();

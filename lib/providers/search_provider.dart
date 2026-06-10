@@ -715,6 +715,10 @@ class SearchNotifier extends Notifier<SearchState> {
           // Hotpepper: 有料掲載店のみ・詳細フィルタ可（個室/飲み放題/予算）
           // Google Places: 全店舗網羅・日本特有フィルタ不可・有料API
           // 両方のお店を同時に見せるための設計。
+          // 監査E-1対応: 片方のAPI失敗でもう片方を殺さない（個別catch）。
+          // 両方失敗かつ0件のときだけエラーとして扱う（「見つかりません」と偽装しない）。
+          var hpFailed = false;
+          var gpFailed = false;
           final hotpepperFuture = HotpepperService.searchNearCentroid(
             apiKey: ApiConfig.hotpepperApiKey,
             lat: centroid.$1,
@@ -724,7 +728,11 @@ class SearchNotifier extends Notifier<SearchState> {
             privateRoom: state.showPrivateRoom,
             freeDrink: state.showFreeDrink,
             lunch: state.occasion.filterLunch || state.timeSlot == TimeSlot.lunch,
-          );
+          ).catchError((Object e) {
+            hpFailed = true;
+            developer.log('[Search] Hotpepper失敗: $e', name: 'SearchNotifier');
+            return <Restaurant>[];
+          });
           final googleFuture = GooglePlacesService.searchNearby(
             apiKey: ApiConfig.placesApiKey,
             lat: centroid.$1,
@@ -732,10 +740,23 @@ class SearchNotifier extends Notifier<SearchState> {
             category: state.restaurantCategories.length == 1
                 ? state.restaurantCategories.first
                 : null,
-          );
+          ).catchError((Object e) {
+            gpFailed = true;
+            developer.log('[Search] GooglePlaces失敗: $e', name: 'SearchNotifier');
+            return <Restaurant>[];
+          });
           final results2 = await Future.wait([hotpepperFuture, googleFuture]);
           hotpepperRestaurants =
               _mergeRestaurants(results2[0], results2[1]);
+          if (hotpepperRestaurants.isEmpty && (hpFailed || gpFailed)) {
+            // 通信失敗由来の0件 → エラーとして提示（負のキャッシュも作らない）
+            state = state.copyWith(
+              isCalculating: false,
+              errorMessage: 'お店の取得に失敗しました。通信状況を確認してください。',
+              clearLoadingMessage: true,
+            );
+            return;
+          }
 
           // v1.0.9+4: RatingEnrichment（Google Places Text Search 経由の
           // ★評価補完）を全廃。★表示自体を UI から撤去し、Hotpepper origin
@@ -869,6 +890,8 @@ class SearchNotifier extends Notifier<SearchState> {
           ? HotpepperService.categoryToGenreCode(state.restaurantCategories.first)
           : null;
       // Hotpepper と Google Places を並列取得してマージ
+      var hpFailed = false;
+      var gpFailed = false;
       final hpFuture = HotpepperService.searchNearCentroid(
         apiKey: ApiConfig.hotpepperApiKey,
         lat: lat,
@@ -878,7 +901,11 @@ class SearchNotifier extends Notifier<SearchState> {
         privateRoom: state.showPrivateRoom,
         freeDrink: state.showFreeDrink,
         lunch: state.occasion.filterLunch || state.timeSlot == TimeSlot.lunch,
-      );
+      ).catchError((Object e) {
+        hpFailed = true;
+        developer.log('[TabFetch] Hotpepper失敗: $e', name: 'SearchNotifier');
+        return <Restaurant>[];
+      });
       final gpFuture = GooglePlacesService.searchNearby(
         apiKey: ApiConfig.placesApiKey,
         lat: lat,
@@ -886,14 +913,29 @@ class SearchNotifier extends Notifier<SearchState> {
         category: state.restaurantCategories.length == 1
             ? state.restaurantCategories.first
             : null,
-      );
+      ).catchError((Object e) {
+        gpFailed = true;
+        developer.log('[TabFetch] GooglePlaces失敗: $e', name: 'SearchNotifier');
+        return <Restaurant>[];
+      });
       final both = await Future.wait([hpFuture, gpFuture]);
       final restaurants = _mergeRestaurants(both[0], both[1]);
-      // Add to cache
+      if (restaurants.isEmpty && (hpFailed || gpFailed)) {
+        // 監査E-1/D-1対応: 失敗由来の0件はエラー提示し、負のキャッシュを作らない
+        // （以前はここで空配列がキャッシュされ、そのタブが永久に0件になっていた）
+        state = state.copyWith(
+          isCalculating: false,
+          errorMessage: 'お店の取得に失敗しました。通信状況を確認してください。',
+        );
+        return;
+      }
+      // 正常時のみキャッシュ（空の正常応答もキャッシュしない=次回タップで再試行）
       final newCache = Map<String, List<Restaurant>>.from(state.restaurantCache);
-      newCache[point.stationName] = restaurants;
+      if (restaurants.isNotEmpty) {
+        newCache[point.stationName] = restaurants;
+      }
       state = state.copyWith(
-        hotpepperRestaurants: restaurants.isNotEmpty ? restaurants : state.hotpepperRestaurants,
+        hotpepperRestaurants: restaurants,
         restaurantCache: newCache,
         isCalculating: false,
       );

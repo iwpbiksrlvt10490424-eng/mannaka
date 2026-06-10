@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:developer' as developer;
 import 'dart:math';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -111,7 +112,9 @@ class HotpepperService {
           '[HotpepperService] HTTP ${res.statusCode}: ${res.body.substring(0, min(200, res.body.length))}',
           name: 'HotpepperService',
         );
-        return [];
+        // 監査E-1対応: サーバエラーは「0件」ではない。握りつぶすと
+        // 空配列が負のキャッシュとして固定される（新宿0件バグの真因）。
+        throw HttpException('Hotpepper HTTP ${res.statusCode}');
       }
       final json = jsonDecode(res.body) as Map<String, dynamic>;
       final shops = ((json['results'] as Map?)?['shop'] as List?) ?? [];
@@ -126,7 +129,7 @@ class HotpepperService {
         name: 'HotpepperService',
         error: e,
       );
-      return [];
+      rethrow; // 監査E-1対応: 失敗は呼び出し側でエラー表示する（空配列で偽装しない）
     }
   }
 

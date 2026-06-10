@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:developer' as developer;
 import 'package:http/http.dart' as http;
 import '../models/restaurant.dart';
@@ -65,7 +66,8 @@ class GooglePlacesService {
           '[GooglePlaces] HTTP ${res.statusCode}',
           name: 'GooglePlacesService',
         );
-        return [];
+        // 監査E-1対応: サーバエラーは「0件」ではない（負のキャッシュ防止）
+        throw HttpException('GooglePlaces HTTP ${res.statusCode}');
       }
       final json = jsonDecode(res.body) as Map<String, dynamic>;
       final places = (json['places'] as List?) ?? [];
@@ -83,7 +85,7 @@ class GooglePlacesService {
         name: 'GooglePlacesService',
         error: e,
       );
-      return [];
+      rethrow; // 監査E-1対応: 呼び出し側で個別catchして縮退運転する
     }
   }
 

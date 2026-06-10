@@ -27,7 +27,7 @@ export default function AboutPage() {
             複数人で集まる時、「どこで集合する？」「どこのお店にする？」を決めるのは意外と大変です。誰かの最寄り駅に集めれば他のメンバーが不公平に感じ、グループ LINE で時間を溶かすことも多々あります。
           </p>
           <p className="mt-3">
-            Aimachi は、参加者全員の最寄り駅を入力するだけで、<strong>全員の移動時間が公平になる「中間地点の駅」</strong>と、その周辺の<strong>Google 評価の高い食事のお店</strong>を自動で提案します。
+            Aimachi は、参加者全員の最寄り駅を入力するだけで、<strong>全員の移動時間が公平になる「中間地点の駅」</strong>と、その周辺の<strong>食事のお店</strong>を自動で提案します。
           </p>
         </Section>
 
@@ -60,7 +60,7 @@ export default function AboutPage() {
           <p>
             Aimachi の中間地点ロジックは、参加者の駅座標から重心を計算し、その近傍の駅から候補を選びます。お店検索は{' '}
             <strong>Google Places API</strong> と <strong>Hotpepper グルメ API</strong>{' '}
-            を組み合わせ、評価が高い順に表示します。
+            を組み合わせ、駅近さ・予約のしやすさ・移動時間の公平性を総合的に評価して並べ替えます。
           </p>
           <p className="mt-3">
             iOS アプリ版では、より厳密な鉄道移動時間（Dijkstra 法ベースの所要時間マトリクス）を使ったスコアリングを行っており、グループ保存・履歴管理・LINE 共有等の追加機能も使えます。

@@ -27,8 +27,10 @@ class RatingEnrichmentService {
       'places.userRatingCount,places.regularOpeningHours.weekdayDescriptions,'
       'places.regularOpeningHours.openNow,places.photos';
 
-  /// Place Photos の取得最大枚数。1 位ヒーロー & 詳細画面で 5 枚スワイプ表示する想定。
-  static const _maxPhotosPerPlace = 5;
+  /// Place Photos の取得最大枚数。
+  /// コスト削減: 5 → 1 枚に削減（$0.007 × 4 枚分の節約）。
+  /// 詳細画面で複数枚見たい場合は Hotpepper 提供分（image_url）で補う。
+  static const _maxPhotosPerPlace = 1;
   static const _photoMaxHeightPx = 600;
 
   /// 地球半径（km）。Haversine 公式用。
@@ -41,12 +43,14 @@ class RatingEnrichmentService {
   /// メイン関数。restaurants の rating==null の店を補完する。
   /// 1 回の検索で同じ id の店を再呼び出ししないためにキャッシュを使う。
   ///
-  /// 並列化: 全店分の HTTP 呼び出しを Future.wait で同時発行する。
-  /// 逐次 await だと N 件 × 500ms ≒ 数秒〜10 秒だが、
-  /// 並列なら最遅 1 件分（≒ 1 秒前後）に短縮される。
+  /// コスト削減: [limit] で前から N 件のみエンリッチ。それ以降は rating null
+  /// のまま返す（UI 側はダミー値禁止ルールで非表示にする）。
+  /// Google Places Text Search は $0.032/call なので、全 50 件 → 上位 5 件
+  /// に絞ると 90% コスト削減になる。
   static Future<List<Restaurant>> enrich({
     required String apiKey,
     required List<Restaurant> restaurants,
+    int limit = 5,
   }) async {
     if (apiKey.isEmpty) {
       developer.log(
@@ -61,8 +65,10 @@ class RatingEnrichmentService {
     int totalPhotosAdded = 0;
     int alreadyHasRating = 0;
     int noCoords = 0;
+    int skippedByLimit = 0;
 
-    // 各店ごとの非同期処理を Future にまとめる。
+    int enrichBudget = limit;
+
     final futures = restaurants.map((r) async {
       if (r.rating != null) {
         alreadyHasRating++;
@@ -72,13 +78,19 @@ class RatingEnrichmentService {
         noCoords++;
         return r;
       }
-
+      // セッション内キャッシュは予算カウントに含めない（既に課金済み分）
       final cached = _cache[r.id];
       if (cached != null) {
         if (cached.rating != null) matched++;
         totalPhotosAdded += cached.photoUrls.length;
         return _apply(r, cached);
       }
+      // 予算超過分はスキップ
+      if (enrichBudget <= 0) {
+        skippedByLimit++;
+        return r;
+      }
+      enrichBudget--;
 
       callsMade++;
       final fetched = await _fetchOne(
@@ -96,7 +108,7 @@ class RatingEnrichmentService {
     final result = await Future.wait(futures);
 
     developer.log(
-      'enrich done: total=${restaurants.length}, alreadyHasRating=$alreadyHasRating, noCoords=$noCoords, apiCalls=$callsMade, matched=$matched, photosAdded=$totalPhotosAdded',
+      'enrich done: total=${restaurants.length}, alreadyHasRating=$alreadyHasRating, noCoords=$noCoords, apiCalls=$callsMade, matched=$matched, photosAdded=$totalPhotosAdded, skippedByLimit=$skippedByLimit',
       name: 'RatingEnrichmentService',
     );
 

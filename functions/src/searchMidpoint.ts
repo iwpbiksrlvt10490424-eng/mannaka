@@ -19,6 +19,7 @@ import cors from 'cors';
 import { calculateCentroid, ParticipantCoord } from './lib/midpoint';
 import * as hotpepper from './lib/hotpepper';
 import * as googlePlaces from './lib/googlePlaces';
+import * as searchCache from './lib/searchCache';
 import { verifyAppCheck } from './lib/appCheck';
 import { rateLimitMiddleware } from './lib/rateLimiter';
 
@@ -72,6 +73,20 @@ app.post('/', async (req: Request, res: Response) => {
       return;
     }
 
+    // Firestore キャッシュチェック（30 日 TTL、~100m 粒度）。
+    // 同じ centroid + category の検索は再 API 課金せずに返す。
+    // この経路を通る限り Google searchNearby ($0.032/call) は呼ばれない。
+    const cached = await searchCache.getCached(
+      centroid.lat,
+      centroid.lng,
+      body.category,
+    );
+    if (cached) {
+      res.set('X-Cache', 'HIT');
+      res.json(cached);
+      return;
+    }
+
     // Hotpepper + Google Places を並列実行
     const [hpShops, gpShops] = await Promise.all([
       hotpepper
@@ -98,7 +113,7 @@ app.post('/', async (req: Request, res: Response) => {
     // 結合: Hotpepper を優先しつつ、Google 側で評価情報を補強する
     const merged = mergeShops(hpShops, gpShops);
 
-    res.json({
+    const responseBody = {
       centroid,
       shops: merged,
       counts: {
@@ -106,7 +121,15 @@ app.post('/', async (req: Request, res: Response) => {
         googlePlaces: gpShops.length,
         merged: merged.length,
       },
-    });
+    };
+
+    // 書き込みは fire-and-forget。失敗してもレスポンス成功は維持。
+    searchCache
+      .setCached(centroid.lat, centroid.lng, body.category, responseBody)
+      .catch(() => {});
+
+    res.set('X-Cache', 'MISS');
+    res.json(responseBody);
   } catch (err) {
     functions.logger.error('searchMidpoint error', err);
     res.status(500).json({ error: 'internal' });

@@ -59,11 +59,11 @@ void main() {
       );
 
       const expected =
-          'Aimachiで予約しました\n'
+          'お店を予約しました\n'
           '\n'
           '📍 テスト店\n'
           '\n'
-          'みんなの集合場所、Aimachiならすぐ決まります\n'
+          'Aimachi で予約しました\n'
           'https://apps.apple.com/jp/app/aimachi/id6761008332';
 
       expect(
@@ -95,12 +95,12 @@ void main() {
       );
 
       const expected =
-          'Aimachiで予約しました\n'
+          'お店を予約しました\n'
           '\n'
           '📍 テスト店\n'
           'イタリアン\n'
           '\n'
-          'みんなの集合場所、Aimachiならすぐ決まります\n'
+          'Aimachi で予約しました\n'
           'https://apps.apple.com/jp/app/aimachi/id6761008332';
 
       expect(
@@ -132,12 +132,12 @@ void main() {
       );
 
       const expected =
-          'Aimachiで予約しました\n'
+          'お店を予約しました\n'
           '\n'
           '📍 テスト店\n'
           '渋谷駅\n'
           '\n'
-          'みんなの集合場所、Aimachiならすぐ決まります\n'
+          'Aimachi で予約しました\n'
           'https://apps.apple.com/jp/app/aimachi/id6761008332';
 
       expect(
@@ -163,12 +163,12 @@ void main() {
       );
 
       const expected =
-          'Aimachiで予約しました\n'
+          'お店を予約しました\n'
           '\n'
           '📍 テスト店\n'
           '徒歩5分\n'
           '\n'
-          'みんなの集合場所、Aimachiならすぐ決まります\n'
+          'Aimachi で予約しました\n'
           'https://apps.apple.com/jp/app/aimachi/id6761008332';
 
       expect(
@@ -194,12 +194,12 @@ void main() {
       );
 
       const expected =
-          'Aimachiで予約しました\n'
+          'お店を予約しました\n'
           '\n'
           '📍 テスト店\n'
           '渋谷駅から徒歩5分\n'
           '\n'
-          'みんなの集合場所、Aimachiならすぐ決まります\n'
+          'Aimachi で予約しました\n'
           'https://apps.apple.com/jp/app/aimachi/id6761008332';
 
       expect(
@@ -283,13 +283,13 @@ void main() {
       );
 
       const expected =
-          'Aimachiで予約しました\n'
+          'お店を予約しました\n'
           '\n'
           '📍 テスト店\n'
           '\n'
           '🗓 4/30\n'
           '\n'
-          'みんなの集合場所、Aimachiならすぐ決まります\n'
+          'Aimachi で予約しました\n'
           'https://apps.apple.com/jp/app/aimachi/id6761008332';
 
       expect(
@@ -314,13 +314,13 @@ void main() {
       );
 
       const expected =
-          'Aimachiで予約しました\n'
+          'お店を予約しました\n'
           '\n'
           '📍 テスト店\n'
           '\n'
           '🗓 19:30\n'
           '\n'
-          'みんなの集合場所、Aimachiならすぐ決まります\n'
+          'Aimachi で予約しました\n'
           'https://apps.apple.com/jp/app/aimachi/id6761008332';
 
       expect(
@@ -345,13 +345,13 @@ void main() {
       );
 
       const expected =
-          'Aimachiで予約しました\n'
+          'お店を予約しました\n'
           '\n'
           '📍 テスト店\n'
           '\n'
           '🗓 4/30 19:30\n'
           '\n'
-          'みんなの集合場所、Aimachiならすぐ決まります\n'
+          'Aimachi で予約しました\n'
           'https://apps.apple.com/jp/app/aimachi/id6761008332';
 
       expect(
@@ -529,13 +529,13 @@ void main() {
       );
 
       const expected =
-          'Aimachiで予約しました\n'
+          'お店を予約しました\n'
           '\n'
           '📍 テスト店\n'
           '\n'
           'https://maps.google.com/maps?q=35.658,139.7016\n'
           '\n'
-          'みんなの集合場所、Aimachiならすぐ決まります\n'
+          'Aimachi で予約しました\n'
           'https://apps.apple.com/jp/app/aimachi/id6761008332';
 
       expect(
@@ -601,7 +601,7 @@ void main() {
       );
 
       const expected =
-          'Aimachiで予約しました\n'
+          'お店を予約しました\n'
           '\n'
           '📍 まんなか食堂\n'
           'イタリアン\n'
@@ -612,7 +612,7 @@ void main() {
           '\n'
           'https://maps.google.com/maps?q=35.658,139.7016\n'
           '\n'
-          'みんなの集合場所、Aimachiならすぐ決まります\n'
+          'Aimachi で予約しました\n'
           'https://apps.apple.com/jp/app/aimachi/id6761008332';
 
       expect(

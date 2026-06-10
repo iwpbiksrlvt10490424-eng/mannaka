@@ -146,9 +146,13 @@ class _SlidePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final illustrations = [
+    // スライドは 4 枚あるが、専用イラストは 3 枚。
+    // 4 枚目（LINE 共有）は AnimatedResult を再利用してクラッシュ回避。
+    // v1.0.9+5 RangeError 修正: 旧コードは illustrations[3] で OOB クラッシュ。
+    final illustrations = <Widget>[
       const AnimatedInputIllustration(),
       const AnimatedMidpointIllustration(size: 200),
+      const AnimatedResultIllustration(),
       const AnimatedResultIllustration(),
     ];
 
@@ -157,7 +161,7 @@ class _SlidePage extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          illustrations[slideIndex],
+          illustrations[slideIndex.clamp(0, illustrations.length - 1)],
           const SizedBox(height: 40),
           Text(
             slide.title,

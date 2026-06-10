@@ -148,10 +148,9 @@ class _DraftCardState extends ConsumerState<_DraftCard> {
   /// LINE 本文。1 回で送れるのは上位 5 件まで。
   String _buildText(SavedShareDraft d) {
     final top = d.candidates.take(5).toList();
-    final extra = d.candidates.length - top.length;
 
     final sb = StringBuffer();
-    sb.writeln('🍽 お店の候補を共有します');
+    sb.writeln('お店の候補です');
     sb.writeln('');
     sb.writeln('📍 ${d.stationName}駅周辺');
     if (d.date.isNotEmpty || d.meetingTime.isNotEmpty) {
@@ -177,17 +176,14 @@ class _DraftCardState extends ConsumerState<_DraftCard> {
       final c = top[i];
       sb.writeln('');
       sb.writeln('${i + 1}. ${c.name}');
+      // v1.0.9+4: ★評価は UI/共有テキスト全廃。
       final meta = <String>[c.category, c.priceStr];
-      if ((c.rating ?? 0) > 0) meta.add('★${c.rating!.toStringAsFixed(1)}');
       sb.writeln('  ${meta.join(' / ')}');
       // Hotpepper 由来なら固定長の公式ページURL、無ければ Google 検索にフォールバック。
       sb.writeln('  ${ShareUtils.shortStoreUrl(c.hotpepperUrl, c.name, d.stationName, lat: c.lat, lng: c.lng)}');
     }
     sb.writeln('');
-    if (extra > 0) {
-      sb.writeln('1回で送れるのは5件までです');
-    }
-    sb.writeln(ShareUtils.lineDownloadCta);
+    sb.writeln('Aimachi で集合場所のまんなかから探したお店です');
     sb.write(ShareUtils.appStoreUrl);
     return sb.toString();
   }

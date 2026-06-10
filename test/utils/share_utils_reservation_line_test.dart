@@ -3,7 +3,7 @@
 // 仕様:
 //   Hotpepper で予約 → Aimachi に戻る → LINE 共有 のフローで、
 //   LINE 本文に以下を入れる:
-//     1. 「Aimachiで予約しました」のヘッダー
+//     1. 「お店を予約しました」のヘッダー
 //     2. お店情報（店名・カテゴリ・最寄り駅・徒歩分）
 //     3. 予約日時（meetingDate と meetingTime、片方だけでも OK）
 //     4. チーム（groupNames）
@@ -31,7 +31,7 @@ void main() {
         groupNames: const ['あや', 'ゆう', 'たく'],
       );
 
-      expect(text, contains('Aimachiで予約しました'),
+      expect(text, contains('お店を予約しました'),
           reason: 'ヘッダーで「Aimachiで予約した」事実が伝わるべき');
       expect(text, isNot(contains('🎉')),
           reason: 'クラッカー絵文字は使わない（過剰演出）');
@@ -63,13 +63,13 @@ void main() {
         meetingTime: null,
         groupNames: const [],
       );
-      // 誘導文は最後にあり、その直後に App Store URL が続く
-      final inviteIdx = text.indexOf('Aimachiならすぐ決まります');
+      // 末尾フッターは「Aimachi で予約しました」+ URL の 2 行。
+      final brandIdx = text.indexOf('\nAimachi で予約しました\n');
       final urlIdx = text.indexOf('apps.apple.com');
-      expect(inviteIdx, greaterThan(0),
-          reason: '誘導文が本文中に存在する');
-      expect(urlIdx, greaterThan(inviteIdx),
-          reason: 'App Store URL は誘導文の後ろに置く');
+      expect(brandIdx, greaterThan(0),
+          reason: 'フッターの「Aimachi で予約しました」行が存在する');
+      expect(urlIdx, greaterThan(brandIdx),
+          reason: 'App Store URL はフッター行の後ろに置く');
     });
 
     test('日付だけあって時刻が無いとき 日付だけが表示される', () {

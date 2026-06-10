@@ -190,16 +190,26 @@ class _StationSearchSheetState extends State<StationSearchSheet> {
     final merged = _mergedResults;
     final hasQuery = _query.isNotEmpty;
     final mq = MediaQuery.of(context);
-    // ほぼフルスクリーン（96%）にしてタッチターゲットを増やす
-    final sheetHeight = mq.size.height * 0.96 - mq.viewInsets.bottom;
+    // キーボード上端ピッタリまで使う:
+    // - 上端: status bar 直下に 16px 余裕
+    // - 下端: キーボードの上に貼り付く（Padding で持ち上げ）
+    // 旧実装は `height - viewInsets.bottom` で Container を縮めて
+    // 底面を画面 bottom に置いていたため、キーボードがコンテンツに
+    // かぶり可視領域が極端に小さくなっていた。
+    final available =
+        mq.size.height - mq.padding.top - mq.viewInsets.bottom - 16;
+    final sheetHeight =
+        available > 0 ? available : mq.size.height * 0.8;
 
-    return Container(
-      height: sheetHeight,
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      child: Column(
+    return Padding(
+      padding: EdgeInsets.only(bottom: mq.viewInsets.bottom),
+      child: Container(
+        height: sheetHeight,
+        decoration: const BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        ),
+        child: Column(
         children: [
           // ─── ヘッダー（X 閉じる + タイトル） ──────────────────────
           Container(
@@ -591,6 +601,7 @@ class _StationSearchSheetState extends State<StationSearchSheet> {
                   ),
           ),
         ],
+        ),
       ),
     );
   }

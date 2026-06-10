@@ -12,7 +12,6 @@ import '../data/station_data.dart';
 import '../services/midpoint_service.dart';
 import '../services/hotpepper_service.dart';
 import '../services/google_places_service.dart';
-import '../services/rating_enrichment_service.dart';
 import '../config/api_config.dart';
 import '../data/restaurant_data.dart';
 import '../services/notification_service.dart';
@@ -393,11 +392,17 @@ class SearchNotifier extends Notifier<SearchState> {
       participants: [
         Participant(
           id: '1',
-          name: initialName.isEmpty ? '自分' : initialName,
+          name: initialName.isEmpty ? '自分' : _clampNickname(initialName),
         ),
       ],
     );
   }
+
+  /// nickname を参加者名 TextField（maxLength: 12）と同じ上限に揃える。
+  /// 書記素クラスタ単位で切り詰め、絵文字・国旗・ZWJ を途中で割らない
+  /// （substring/runes は割れる）。クランプ経路を1箇所に集約する。
+  static String _clampNickname(String nickname) =>
+      nickname.characters.take(12).toString();
 
   Future<void> _autoFillHomeStation() async {
     final prefs = await SharedPreferences.getInstance();
@@ -422,8 +427,9 @@ class SearchNotifier extends Notifier<SearchState> {
   void setHomeNickname(String nickname) {
     if (state.participants.isEmpty) return;
     if (nickname.isEmpty) return;
+    final clamped = _clampNickname(nickname);
     final first = state.participants.first;
-    final updated = first.copyWith(name: nickname);
+    final updated = first.copyWith(name: clamped);
     state = state.copyWith(
       participants: [updated, ...state.participants.skip(1)],
     );
@@ -445,17 +451,38 @@ class SearchNotifier extends Notifier<SearchState> {
     setStationWithCoords(first.id, stationName, lat, lng);
   }
 
+  /// 参加者の上限（自分 + 友達A〜H = 9人）。全生成経路で共通の不変条件。
+  static const _maxParticipants = 9;
+
+  /// 自分 + 友達A〜H = 最大9人。N人目以降の汎用「参加者N」は使わない。
+  static const _friendNamePool = [
+    '友達A', '友達B', '友達C', '友達D',
+    '友達E', '友達F', '友達G', '友達H',
+  ];
+
   void addParticipant() {
+    // 上限9人のハードガード（自分 + 友達A〜H）。改名でプール名が空いても
+    // 件数で打ち止める。UI の length<9 に頼らずデータ層で不変条件を担保する。
+    if (state.participants.length >= _maxParticipants) return;
     // IDは現在の最大IDより1大きい値を使用（削除後の重複を防ぐ）
     final maxId = state.participants
         .map((p) => int.tryParse(p.id) ?? 0)
         .fold(0, (a, b) => a > b ? a : b);
     final newId = maxId + 1;
-    final names = ['友達A', '友達B', '友達C', '友達D', '友達E'];
-    final count = state.participants.length + 1;
-    final name = count <= names.length ? names[count - 1] : '参加者$count';
+    // 既存参加者名と被らない最初の候補を採用。
+    // （削除→追加で同じ名前が再生成される問題を防ぎ、MidpointService の
+    //  participantTimes が名前キーで衝突しないようにする）
+    final used = state.participants.map((p) => p.name).toSet();
+    final freeName = _friendNamePool.firstWhere(
+      (n) => !used.contains(n),
+      orElse: () => '',
+    );
+    if (freeName.isEmpty) return; // 上限超過 or 全候補が使用済み
     state = state.copyWith(
-      participants: [...state.participants, Participant(id: '$newId', name: name)],
+      participants: [
+        ...state.participants,
+        Participant(id: '$newId', name: freeName),
+      ],
     );
   }
 
@@ -466,10 +493,32 @@ class SearchNotifier extends Notifier<SearchState> {
     );
   }
 
+  /// 名前を更新。空文字や前後空白の正規化と、他参加者と被らない一意化を行う。
+  /// 既に同じ名前が他参加者にある場合は末尾に " (2)", " (3)" を付与して一意にする。
+  /// 重複名のままだと MidpointService の participantTimes が名前キーで衝突して
+  /// 移動時間表示・スコアが壊れるため、データ層で一意性を担保する。
   void updateParticipantName(String id, String name) {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) {
+      // 空文字はそのまま保存（自動デフォルト名で表示される側で吸収）
+      state = state.copyWith(
+        participants: state.participants
+            .map((p) => p.id == id ? p.copyWith(name: '') : p)
+            .toList(),
+      );
+      return;
+    }
+    final others = state.participants.where((p) => p.id != id).map((p) => p.name).toSet();
+    var unique = trimmed;
+    var suffix = 2;
+    while (others.contains(unique)) {
+      unique = '$trimmed ($suffix)';
+      suffix++;
+    }
     state = state.copyWith(
-      participants:
-          state.participants.map((p) => p.id == id ? p.copyWith(name: name) : p).toList(),
+      participants: state.participants
+          .map((p) => p.id == id ? p.copyWith(name: unique) : p)
+          .toList(),
     );
   }
 
@@ -688,16 +737,18 @@ class SearchNotifier extends Notifier<SearchState> {
           hotpepperRestaurants =
               _mergeRestaurants(results2[0], results2[1]);
 
-          // Hotpepper 由来店は rating==null なので Google Places で評価を補完
-          // （マッチ失敗は null のまま、ダミー値禁止ルール）
-          hotpepperRestaurants = await RatingEnrichmentService.enrich(
-            apiKey: ApiConfig.placesApiKey,
-            restaurants: hotpepperRestaurants,
-          );
+          // v1.0.9+4: RatingEnrichment（Google Places Text Search 経由の
+          // ★評価補完）を全廃。★表示自体を UI から撤去し、Hotpepper origin
+          // の店は写真もプレースホルダーで運用する方針に変更。
+          // Google origin の店は searchNearby が返した rating データを
+          // スコアリングに使うのみで、UI には出さない。
+          // 1検索あたり Text Search 3コール (¥14) を恒久的に削減。
 
-          // Store in Firebase cache for future searches (fire and forget)
+          // Firestore キャッシュへ保存（fire-and-forget）。
           if (hotpepperRestaurants.isNotEmpty) {
-            RestaurantCacheService.set(centroid.$1, centroid.$2, hotpepperRestaurants, genre: selectedGenre)
+            RestaurantCacheService.set(centroid.$1, centroid.$2,
+                    hotpepperRestaurants,
+                    genre: selectedGenre)
                 .ignore();
           }
         }
@@ -709,42 +760,11 @@ class SearchNotifier extends Notifier<SearchState> {
         cache[results.first.stationName] = hotpepperRestaurants;
       }
 
-      // Pre-fetch for remaining candidates in parallel (2〜5位すべて対象, 8s timeout)
-      // Hotpepper と Google Places を並列で呼んでマージ。
-      final remaining = results.skip(1).toList();
-      final prefetchFutures = remaining.map((point) async {
-        final latLng = (point.lat, point.lng);
-        List<Restaurant> restaurants = [];
-        try {
-          final hpFuture = HotpepperService.searchNearCentroid(
-            apiKey: ApiConfig.hotpepperApiKey,
-            lat: latLng.$1,
-            lng: latLng.$2,
-            maxBudget: state.maxBudget,
-            privateRoom: state.showPrivateRoom,
-            freeDrink: state.showFreeDrink,
-            lunch: state.occasion.filterLunch || state.timeSlot == TimeSlot.lunch,
-          ).timeout(const Duration(seconds: 8));
-          final gpFuture = GooglePlacesService.searchNearby(
-            apiKey: ApiConfig.placesApiKey,
-            lat: latLng.$1,
-            lng: latLng.$2,
-            category: state.restaurantCategories.length == 1
-                ? state.restaurantCategories.first
-                : null,
-          ).timeout(const Duration(seconds: 8));
-          final merged = await Future.wait([hpFuture, gpFuture]);
-          restaurants = _mergeRestaurants(merged[0], merged[1]);
-        } catch (e) {
-          developer.log(
-            'prefetch: ${point.stationName} failed - ${e.runtimeType}',
-            name: 'SearchNotifier',
-            error: e,
-          );
-        }
-        cache[point.stationName] = restaurants;
-      });
-      await Future.wait(prefetchFutures, eagerError: false);
+      // コスト削減: 2〜5位のプリフェッチを廃止。
+      // 旧仕様: 4駅 × (Hotpepper + Google Places) = 4-8 API call/検索
+      // 新仕様: ユーザーが該当タブをタップした時のみ取得
+      //  （selectMeetingPointAndFetch がキャッシュ込みで処理）。
+      // タブ切替時は数百ms ロード表示が出るが、コスト 75% 削減を優先。
       await NotificationService.recordSearch();
 
       // Firestoreに検索ログを記録（Aimachi指数ランキング用）
@@ -931,6 +951,20 @@ class SearchNotifier extends Notifier<SearchState> {
     state = state.copyWith(clearCategory: true);
   }
 
+  /// 0件時の救済（UX改善P1）: 絞り込み条件をすべて解除して再検索する。
+  /// 対象: ジャンル・予算・個室・飲み放題・チェーン除外・予約可のみ。
+  Future<void> clearAllFiltersAndRecalculate() async {
+    state = state.copyWith(
+      clearCategory: true,
+      maxBudget: 0,
+      showPrivateRoom: false,
+      showFreeDrink: false,
+      excludeChains: false,
+      reservableOnly: false,
+    );
+    await calculate();
+  }
+
   void setFemaleFriendly(bool value) {
     state = state.copyWith(showFemaleFriendly: value);
   }
@@ -980,33 +1014,10 @@ class SearchNotifier extends Notifier<SearchState> {
       participants: [
         Participant(
           id: '1',
-          name: nickname.isEmpty ? '自分' : nickname,
+          name: nickname.isEmpty ? '自分' : _clampNickname(nickname),
         ),
       ],
     );
-  }
-
-  /// 検索履歴から結果を復元する。
-  /// 参加者名・集合地点・重心座標を復元し、お店データを再フェッチする。
-  Future<void> restoreFromHistoryPoint(
-    List<String> participantNames,
-    MeetingPoint meetingPoint,
-  ) async {
-    final lat = meetingPoint.lat;
-    final lng = meetingPoint.lng;
-    final participants = participantNames.asMap().entries
-        .map((e) => Participant(id: '${e.key + 1}', name: e.value))
-        .toList();
-    state = state.copyWith(
-      participants: participants,
-      results: [meetingPoint],
-      selectedMeetingPoint: meetingPoint,
-      hasCalculated: true,
-      centroidLat: lat,
-      centroidLng: lng,
-      hotpepperRestaurants: const [],
-    );
-    await selectMeetingPointAndFetch(meetingPoint);
   }
 
   Future<void> setParticipantsFromHistory(
@@ -1016,7 +1027,11 @@ class SearchNotifier extends Notifier<SearchState> {
     List<double?> lats = const [],
     List<double?> lngs = const [],
   }) async {
-    final participants = names.asMap().entries.map((e) =>
+    // 上限9人のハードガード。9超過の保存グループ（旧データ・破損・将来仕様変更）
+    // は先頭9件にクランプし、addParticipant と同じ不変条件をデータ層で統一する。
+    final clamped =
+        names.length > _maxParticipants ? names.take(_maxParticipants).toList() : names;
+    final participants = clamped.asMap().entries.map((e) =>
       Participant(id: '${e.key + 1}', name: e.value),
     ).toList();
     state = state.copyWith(

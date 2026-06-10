@@ -1,4 +1,3 @@
-import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/scored_restaurant.dart';
 import '../utils/photo_ref.dart';
@@ -21,29 +20,6 @@ class VotingService {
                 'voters': <String>[],
               })
           .toList();
-
-  // 投票セッション作成
-  static Future<String> createSession({
-    required String hostName,
-    required List<ScoredRestaurant> candidates, // TOP3
-    String? hostUid,
-  }) async {
-    if (hostName.isEmpty || hostName.length > 50) {
-      throw ArgumentError('hostName は1〜50文字にしてください');
-    }
-    final id = _generateId();
-    final candidateData = buildCandidateData(candidates);
-
-    await _db.collection(_col).doc(id).set({
-      'hostName': hostName,
-      'hostUid': hostUid ?? '',
-      'candidates': candidateData,
-      'status': 'open', // open / closed
-      'createdAt': FieldValue.serverTimestamp(),
-      'expiresAt': Timestamp.fromDate(DateTime.now().add(const Duration(hours: 24))),
-    });
-    return id;
-  }
 
   // 投票する
   static Future<void> vote({
@@ -99,9 +75,4 @@ class VotingService {
     });
   }
 
-  static String _generateId() {
-    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-    final rand = Random.secure();
-    return List.generate(6, (_) => chars[rand.nextInt(chars.length)]).join();
-  }
 }

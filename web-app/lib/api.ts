@@ -36,11 +36,7 @@ export async function searchMidpoint(req: SearchRequest): Promise<SearchResponse
   return (await res.json()) as SearchResponse;
 }
 
-/** Google Places の写真を `<img src>` から直接読めるよう App Check token を付けた URL を返す */
-export async function buildPhotoUrl(ref: string, maxWidth = 800): Promise<string> {
-  const token = await getAppCheckToken();
-  return `${BASE_URL}/photo?ref=${encodeURIComponent(ref)}&maxWidth=${maxWidth}&token=${encodeURIComponent(token)}`;
-}
-
-// fetchPlaceReviews は Places API Text Search Enterprise の課金が高すぎるため停止。
-// Web UI からは Google マップへの誘導リンクで代替する（RestaurantDetailModal.tsx）。
+// v1.0.9+6: buildPhotoUrl も廃止（Google Place Photos 月¥150K削減）。
+// Web UI は写真自体を出さない方針（プレースホルダーも非表示）。
+// 詳細は予算・予約導線・住所のみで成立させる。
+// fetchPlaceReviews（口コミ）は前回廃止済み（Google マップ誘導で代替）。

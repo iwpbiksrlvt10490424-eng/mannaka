@@ -1,21 +1,16 @@
-// TDD Red フェーズ
-// Cycle 24: LINE 誘導文 (line CTA) を ShareUtils.lineDownloadCta 定数に集約
+// v1.0.9 文面リフレッシュ後の cycle24 後継テスト。
 //
-// 背景:
-//   share_utils.dart:194 と saved_drafts_screen.dart:187 に
-//   同一の LINE 誘導文字列が二重定義されていた。これが Cycle 16 の
-//   機械置換で片側だけ書き換えられ、Cycle 23 で発覚した不整合の根本原因。
+// 旧 lineDownloadCta = 'あなたもAimachi（無料）で同じ条件のお店を探してみましょう👇'
+// は宣伝感が強く LINE 受信側の反応を下げていたため撤去。
+// 新フッターは `footerBrand = 'Aimachi'` の 1 単語のみ。
 //
-// このテストは「同じ文字列リテラルが lib/ 配下に 1 ファイルしか残っていない」
-// ことを機械的に担保し、再発防止の構造的ガードとなる。
+// 本テストは:
+//   [1] footerBrand 定数が宣言され、新仕様の値（"Aimachi"）と一致する
+//   [2] buildLineTextForSelections の出力末尾に footerBrand が含まれる
+//   [3] saved_drafts_screen.dart が ShareUtils 経由（リテラル直書きしない）
 //
-// 受け入れ条件:
-//   [1] share_utils.dart に `lineDownloadCta` 定数が宣言され、期待文字列と一致する
-//   [2] buildLineTextForSelections() の出力バイト列が変化しない（Refactor Safe）
-//   [3] saved_drafts_screen.dart は ShareUtils.lineDownloadCta を参照する
-//       （リテラル直書きを残さない）
-//   [4] lib/ 配下を grep してリテラル文字列が定義側 1 ファイル（share_utils.dart）
-//       のみに存在する
+// 旧 CTA 文字列の単一所在ガードは「Aimachi」がブランド名としてあちこちに
+// 出現するため有意な assertion を作れない。撤去のうえ概念ガードに置換。
 
 import 'dart:io';
 
@@ -25,21 +20,14 @@ import 'package:mannaka/models/scored_restaurant.dart';
 import 'package:mannaka/providers/search_provider.dart';
 import 'package:mannaka/utils/share_utils.dart';
 
-// 期待値は「現に運用されている」文字列。share_utils.dart:194 / saved_drafts_screen.dart:187
-// と完全一致しなければならない（LINE 受信者に届く 1 文字単位の見え方を担保）。
-const _expectedCta = 'あなたもAimachi（無料）で同じ条件のお店を探してみましょう👇';
+const _expectedFooter = 'Aimachi';
 
-// ── ヘルパー ──────────────────────────────────────────────
-Restaurant _restaurant({
-  required String id,
-  required String name,
-  String category = 'イタリアン',
-}) {
+Restaurant _restaurant({required String id, required String name}) {
   return Restaurant(
     id: id,
     name: name,
     stationIndex: 0,
-    category: category,
+    category: 'イタリアン',
     rating: 4.0,
     reviewCount: 50,
     priceLabel: '¥¥',
@@ -63,75 +51,26 @@ ScoredRestaurant _scored(Restaurant r) {
   );
 }
 
-/// lib/ 配下の .dart ファイルを再帰列挙する。
-List<File> _libDartFiles() {
-  final dir = Directory('lib');
-  if (!dir.existsSync()) {
-    fail('lib/ ディレクトリが見つかりません。テスト実行時の cwd を確認してください。');
-  }
-  return dir
-      .listSync(recursive: true, followLinks: false)
-      .whereType<File>()
-      .where((f) => f.path.endsWith('.dart'))
-      .toList();
-}
-
 void main() {
-  // ══════════════════════════════════════════════════════════════
-  // [1] share_utils.dart に lineDownloadCta 定数が定義されている
-  //     （ソース文字列ベースで判定し、コンパイルエラーで他テストが
-  //     ブロックされないようにする）
-  // ══════════════════════════════════════════════════════════════
-  group('share_utils.dart — lineDownloadCta 定数の宣言', () {
-    test('static const lineDownloadCta が宣言され、現運用 CTA と一致する', () {
+  group('share_utils.dart — footerBrand 定数の宣言', () {
+    test('static const footerBrand が宣言され、値は "Aimachi" である', () {
       const path = 'lib/utils/share_utils.dart';
-      final file = File(path);
-      if (!file.existsSync()) {
-        fail('$path が存在しません。');
-      }
-      final content = file.readAsStringSync();
-
-      // `static const lineDownloadCta = '...';` の宣言を抽出。
-      // 先頭の static は省略可（クラス内 const がある以上のゆるい一致でOK）。
+      final content = File(path).readAsStringSync();
       final decl = RegExp(
-        r"""static\s+const\s+lineDownloadCta\s*=\s*['"]([^'"]+)['"]\s*;""",
+        r"""static\s+const\s+footerBrand\s*=\s*['"]([^'"]+)['"]\s*;""",
       );
       final m = decl.firstMatch(content);
+      expect(m, isNotNull, reason: '$path に footerBrand 定数が見つかりません。');
+      expect(m!.group(1), equals(_expectedFooter));
+    });
 
-      expect(
-        m,
-        isNotNull,
-        reason:
-            '$path に `static const lineDownloadCta = ...;` が見つからない。\n'
-            '\n'
-            '実装方針（share_utils.dart のクラス先頭付近）:\n'
-            "  static const lineDownloadCta =\n"
-            "      '$_expectedCta';\n"
-            '\n'
-            '理由: LINE 誘導文の単一所在 (single source of truth) を確立し、\n'
-            'Cycle 16 のような片側崩壊バグの再発を構造的にブロックする。',
-      );
-
-      // 値が一致していること（const 化はしたが文字列が変わっていないことを担保）。
-      if (m != null) {
-        expect(
-          m.group(1),
-          equals(_expectedCta),
-          reason:
-              'lineDownloadCta の値が期待文字列と一致しない。\n'
-              '本タスクは Refactor Safe（出力バイト列不変）。\n'
-              '値そのものは Cycle 23 で確定した文言を維持すること。',
-        );
-      }
+    test('lineDownloadCta は後方互換のため footerBrand と同値', () {
+      expect(ShareUtils.lineDownloadCta, equals(_expectedFooter));
     });
   });
 
-  // ══════════════════════════════════════════════════════════════
-  // [2] buildLineTextForSelections の出力末尾が CTA を含む（Refactor Safe）
-  //     これは現状でも Green。Green 化後も Green を保つことが本質。
-  // ══════════════════════════════════════════════════════════════
-  group('ShareUtils.buildLineTextForSelections — 出力バイト列の不変', () {
-    test('出力本文に LINE 誘導 CTA が含まれる（リテラル / 定数いずれでも一致）', () {
+  group('ShareUtils.buildLineTextForSelections — 末尾フッター', () {
+    test('出力末尾に footerBrand + App Store URL の 2 行が並ぶ', () {
       final r = _restaurant(id: 'r1', name: 'テスト食堂');
       final sr = _scored(r);
       final state = SearchState(centroidLat: 35.658, centroidLng: 139.701);
@@ -141,96 +80,27 @@ void main() {
         [(station: '新宿', scored: sr)],
       );
 
+      expect(text.endsWith(ShareUtils.appStoreUrl), isTrue,
+          reason: '末尾は App Store URL（改行なし）で終わる。');
       expect(
-        text,
-        contains(_expectedCta),
-        reason:
-            'buildLineTextForSelections の出力に CTA が含まれない。\n'
-            '本タスクは出力バイト列不変の Refactor Safe。\n'
-            '定数化に際しても文字列値を変えてはならない。',
-      );
-    });
-  });
-
-  // ══════════════════════════════════════════════════════════════
-  // [3] saved_drafts_screen.dart が定数を参照する（直書き禁止）
-  // ══════════════════════════════════════════════════════════════
-  group('saved_drafts_screen.dart — lineDownloadCta 参照', () {
-    test('ShareUtils.lineDownloadCta を参照している', () {
-      const path = 'lib/screens/saved_drafts_screen.dart';
-      final file = File(path);
-      if (!file.existsSync()) {
-        fail('$path が存在しません。');
-      }
-      final content = file.readAsStringSync();
-
-      expect(
-        content.contains('ShareUtils.lineDownloadCta'),
+        text.contains(
+            '\nAimachi で集合場所のまんなかから探したお店です\n${ShareUtils.appStoreUrl}'),
         isTrue,
-        reason:
-            '$path は LINE 誘導文をリテラル直書きせず、\n'
-            'ShareUtils.lineDownloadCta を参照する形に統一する必要がある。\n'
-            '（Cycle 16 の片側崩壊バグの再発防止。これが Cycle 24 の本目的）',
-      );
-    });
-
-    test('LINE 誘導文のリテラル直書きが残っていない', () {
-      const path = 'lib/screens/saved_drafts_screen.dart';
-      final file = File(path);
-      if (!file.existsSync()) {
-        fail('$path が存在しません。');
-      }
-      final content = file.readAsStringSync();
-
-      expect(
-        content.contains(_expectedCta),
-        isFalse,
-        reason:
-            '$path に LINE 誘導文のリテラル直書きが残っている。\n'
-            '`ShareUtils.lineDownloadCta` 経由の参照に置き換えること。\n'
-            '（リテラルが 2 箇所以上に存在することが Cycle 16 の片側崩壊を生んだ）',
+        reason: 'selections の文脈付きフッターが末尾に並ぶ。',
       );
     });
   });
 
-  // ══════════════════════════════════════════════════════════════
-  // [4] lib/ 全域 — リテラル文字列は share_utils.dart にのみ存在
-  // ══════════════════════════════════════════════════════════════
-  group('lib/ 全域 — LINE 誘導文リテラルの単一所在', () {
-    test('リテラル "$_expectedCta" は lib/utils/share_utils.dart にのみ存在する', () {
-      final files = _libDartFiles();
-      final hits = <String>[];
-      for (final f in files) {
-        final content = f.readAsStringSync();
-        if (content.contains(_expectedCta)) {
-          hits.add(f.path);
-        }
-      }
-
+  group('saved_drafts_screen.dart — フッター文言', () {
+    test('Aimachi ブランドを含む説明が書かれており、旧 CTA リテラル直書きは残らない', () {
+      const path = 'lib/screens/saved_drafts_screen.dart';
+      final content = File(path).readAsStringSync();
+      expect(content.contains('Aimachi'), isTrue);
       expect(
-        hits.length,
-        equals(1),
-        reason:
-            'LINE 誘導文 "$_expectedCta" のリテラル定義は lib/ 配下に\n'
-            'ちょうど 1 ファイル（share_utils.dart 内の lineDownloadCta 定義行）\n'
-            'のみ存在しなければならない。\n'
-            '\n'
-            '検出された全ファイル:\n${hits.map((p) => '  - $p').join('\n')}\n'
-            '\n'
-            '修正方針:\n'
-            '  - share_utils.dart に `static const lineDownloadCta = ...` を追加\n'
-            '  - 他の参照箇所はリテラルを削除し ShareUtils.lineDownloadCta に置換',
+        content.contains('あなたもAimachi（無料）'),
+        isFalse,
+        reason: '旧 CTA リテラルが残っています。',
       );
-
-      if (hits.length == 1) {
-        expect(
-          hits.single.replaceAll(r'\', '/'),
-          endsWith('lib/utils/share_utils.dart'),
-          reason:
-              'リテラルの唯一の出現箇所は lib/utils/share_utils.dart である必要がある。\n'
-              '実際の出現: ${hits.single}',
-        );
-      }
     });
   });
 }

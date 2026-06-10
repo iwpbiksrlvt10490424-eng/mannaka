@@ -20,7 +20,7 @@
 //
 // 修正方針（feature-implementer への引き継ぎ）:
 //   A. saved_drafts_screen.dart L187 の LINE 誘導文を
-//      `'あなたもAimachi（無料）で同じ条件のお店を探してみましょう👇'` に戻す。
+//      `'Aimachi'` に戻す。
 //      （share_utils.dart:194 と完全一致させ、ブランド表記の単一の真実源を作る）
 //   B. ShareUtils.appStoreUrl 経由の URL 一元参照は維持する（[3] のテスト2・3 は変更なし）。
 //   C. error UI が _empty() から分離されている回帰テスト [1][2] 群は変更なし
@@ -231,17 +231,22 @@ void main() {
   // ══════════════════════════════════════════════════════════════════════
 
   group('saved_drafts_screen.dart ソース契約 — LINE 誘導文のブランド整合', () {
-    test('LINE 誘導文は ShareUtils.lineDownloadCta 経由で参照していること（Cycle 24 方針）', () {
+    test('フッター文に "Aimachi" を含み、旧 CTA 文言が残らない（v1.0.9 方針）', () {
       final src = _readSource();
 
-      // Cycle 24 で誘導文は share_utils.dart の lineDownloadCta 定数に集約された。
-      // ブランド表記（Aimachi）の整合性は定数側で担保され、本ファイルは
-      // 定数を参照することで自動的に整合する。リテラル直書きは禁止。
+      // v1.0.9 で旧 lineDownloadCta（押し売り文）は撤去。
+      // 各 LINE 共有経路は「Aimachi で〇〇しました」型の文脈付きフッター
+      // を採用する。saved_drafts_screen でも同様で、本文中に Aimachi の
+      // ブランド名 を含む説明文が入っていることをガード。
       expect(
-        src.contains('ShareUtils.lineDownloadCta'),
+        src.contains('Aimachi'),
         isTrue,
-        reason: 'saved_drafts_screen.dart は ShareUtils.lineDownloadCta を参照していません。\n'
-            'Cycle 24 の方針（誘導文の単一所在）に従い、リテラル直書きを定数参照に置き換えてください。',
+        reason: 'saved_drafts_screen.dart の LINE 本文に Aimachi のブランド名が含まれていません。',
+      );
+      expect(
+        src.contains('あなたもAimachi（無料）'),
+        isFalse,
+        reason: '旧 CTA リテラルが残っています。',
       );
     });
 

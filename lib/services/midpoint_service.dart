@@ -1,4 +1,5 @@
 import 'dart:math';
+import '../data/all_stations_data.dart';
 import '../data/station_data.dart';
 import '../data/station_coords.dart';
 import '../data/transit_graph_data.dart';
@@ -40,11 +41,34 @@ class MidpointService {
     }
 
     if (fromName != null) {
-      // Dijkstra のみ。未接続なら null を返す。
-      // 駅入力は UI で必須化されており、GPS 単独参加者は排除済み。
-      return TransitRouter.instance.travelMinutesByName(fromName, candidateName);
+      final t =
+          TransitRouter.instance.travelMinutesByName(fromName, candidateName);
+      if (t != null) return t;
+      // Dijkstra 未接続（路線グラフ未収録の駅）→ Haversine 距離から推定。
+      // 以前は null（候補ごと除外）だったため、未収録駅を選ぶと候補が激減し
+      // 「まんなかが出ない」主因の1つになっていた。推定精度は落ちるが0件より良い。
+      // 座標の解決は3段: 座標表 → 全駅リスト(437駅・1都3県) → 参加者自身の座標。
+      final from = kAllStationCoords[fromName] ??
+          _allStationCoordByName(fromName) ??
+          (p.lat != null && p.lng != null ? (p.lat!, p.lng!) : null);
+      if (from != null) {
+        final km = GeoUtils.distKm(
+            from.$1, from.$2, candidateCoords.$1, candidateCoords.$2);
+        // 体感の電車移動: 乗換・待ち含め平均 約0.55km/分 + 基礎8分
+        return (km / 0.55).round() + 8;
+      }
+      return null;
     }
     return null;
+  }
+
+  // kAllTokyoStations(437駅・東京/埼玉/千葉/神奈川) の名前→座標 lazy インデックス
+  static Map<String, (double, double)>? _allCoordsIndex;
+  static (double, double)? _allStationCoordByName(String name) {
+    _allCoordsIndex ??= {
+      for (final s in kAllTokyoStations) s.name: (s.lat, s.lng),
+    };
+    return _allCoordsIndex![name];
   }
 
   static List<MeetingPoint> calculate(
@@ -150,7 +174,7 @@ class MidpointService {
     final absTotalThreshold = isDenseCityMode
         ? maxPersonCount * 25
         : maxPersonCount * 50;
-    final filtered = results.where((r) {
+    var filtered = results.where((r) {
       final overRelativeMax = r.maxMinutes > (bestMaxMinutes * 1.5).round();
       final overRelativeTotal = r.totalMinutes > (minTotalRaw * 2.0).round();
       final overAbsMax = r.maxMinutes > absMaxThreshold;
@@ -159,7 +183,23 @@ class MidpointService {
       return !(overRelativeMax || overRelativeTotal || overAbsMax || overAbsTotal);
     }).toList();
 
-    if (filtered.isEmpty) return [];
+    // ── 全滅フォールバック（「まんなかが出ない」対策の核）────────────────────
+    // 参加者が地理的に散らばっていると絶対閾値で全候補が落ちることがある。
+    // その場合は空を返さず、段階的に条件を緩めて「最善の候補」を必ず返す。
+    if (filtered.isEmpty) {
+      // 段階1: 絶対閾値を捨て、相対条件（倍率）のみで再評価
+      filtered = results.where((r) {
+        final overRelativeMax = r.maxMinutes > (bestMaxMinutes * 1.5).round();
+        final overRelativeTotal = r.totalMinutes > (minTotalRaw * 2.0).round();
+        return !(overRelativeMax || overRelativeTotal);
+      }).toList();
+      // 段階2: それでも空なら、最遠者の移動時間が短い順に上位8駅を採用
+      if (filtered.isEmpty) {
+        final sorted = [...results]
+          ..sort((a, b) => a.maxMinutes.compareTo(b.maxMinutes));
+        filtered = sorted.take(8).toList();
+      }
+    }
 
     // ── スコア正規化（3軸 × モード別重み）──────────────────────────────────
     final minTotal = filtered.map((r) => r.totalMinutes).reduce(min);

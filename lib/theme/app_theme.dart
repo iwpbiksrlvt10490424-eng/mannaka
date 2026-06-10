@@ -1,6 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+/// 星評価を UI に表示するか。
+/// v1.0.9+4: API コスト削減のため RatingEnrichment（Google Places Text Search）
+/// を全廃。データ層に rating が残っていても表示はしない。
+/// 表示を復活させる場合はこのフラグを true にし、search_provider.dart の
+/// _enrichInBackground 経路を復活させる必要がある（コミット履歴参照）。
+const kShowStarRating = false;
+
 abstract final class AppColors {
   // メインカラー（コーラルピンク）
   static const Color primary = Color(0xFFFF6B81);

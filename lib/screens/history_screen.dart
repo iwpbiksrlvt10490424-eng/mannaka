@@ -605,7 +605,7 @@ class _RestaurantRow extends StatelessWidget {
                     ],
                   ),
                 ),
-                if ((restaurant.rating ?? 0) > 0) ...[
+                if (kShowStarRating && (restaurant.rating ?? 0) > 0) ...[
                   Icon(Icons.star_rounded, size: 12, color: AppColors.star),
                   const SizedBox(width: 2),
                   Text(

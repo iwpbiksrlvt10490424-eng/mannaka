@@ -174,9 +174,11 @@ void main() {
       expect(FactBadges.build(r), isEmpty);
     });
 
-    test('レーティング 4.0 ぴったりは 高評価 が付く', () {
+    test('レーティング 4.0 ぴったりは v1.0.9+4 で kShowStarRating=false により付かない', () {
+      // ★評価の UI 露出を全廃したため「高評価」バッジも条件付きで非表示。
+      // ロジック側（FactBadges.build）も同フラグに連動する仕様。
       final r = mk(distance: 10, rating: 4.0);
-      expect(FactBadges.build(r).length, 1);
+      expect(FactBadges.build(r), isEmpty);
     });
 
     test('レーティング 3.9 は 高評価 が付かない', () {

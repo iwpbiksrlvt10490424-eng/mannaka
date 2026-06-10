@@ -1,6 +1,5 @@
 'use client';
 
-import Photo from './Photo';
 import AdSlot from './AdSlot';
 import {
   buildIkyuReserveUrl,
@@ -50,48 +49,12 @@ export default function RestaurantDetailModal({
           </button>
         </div>
 
-        {/* 写真ギャラリー */}
-        <div className="px-4 pt-4">
-          {shop.photoRefs.length > 0 ? (
-            <div className="grid grid-cols-2 gap-2">
-              {shop.photoRefs.slice(0, 4).map((ref, i) => (
-                <Photo
-                  key={ref}
-                  reference={ref}
-                  alt={`${shop.name} ${i + 1}`}
-                  className={`w-full ${
-                    i === 0 ? 'col-span-2 h-48' : 'h-24'
-                  } object-cover rounded-lg`}
-                />
-              ))}
-            </div>
-          ) : shop.photoUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={shop.photoUrl}
-              alt={shop.name}
-              className="w-full h-48 object-cover rounded-lg"
-            />
-          ) : (
-            <div className="w-full h-32 bg-gray-100 rounded-lg flex items-center justify-center">
-              <span className="text-xs text-muted">写真なし</span>
-            </div>
-          )}
-        </div>
+        {/* v1.0.9+6: 写真機能を全廃（Google Place Photos の月¥150K削減）。
+            プレースホルダー画像も出さず、店名・予算・予約導線にフォーカスする。 */}
 
-        {/* 評価 / 予算 / バッジ */}
+        {/* 予算 / バッジ（v1.0.9+5: ★評価表示は撤去） */}
         <div className="px-4 pt-4">
           <div className="flex flex-wrap items-center gap-3 text-sm">
-            {shop.rating !== null && (
-              <span className="font-bold text-ink">
-                ★ {shop.rating.toFixed(1)}
-                {shop.reviewCount !== null && (
-                  <span className="text-xs text-muted ml-1">
-                    ({shop.reviewCount}件)
-                  </span>
-                )}
-              </span>
-            )}
             {shop.budget && <span className="text-muted">{shop.budget}</span>}
             {shop.hasPrivateRoom && (
               <span className="text-xs bg-purple-100 text-purple-700 px-2 py-0.5 rounded">

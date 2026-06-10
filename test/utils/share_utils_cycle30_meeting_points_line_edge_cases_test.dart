@@ -112,13 +112,12 @@ void main() {
       final text = ShareUtils.buildLineTextForMeetingPoints(state);
 
       const expected =
-          'みんなで集まれる駅の候補です（Aimachiより）\n'
-          '\n'
-          '候補の集合駅\n'
+          '集合場所の候補です\n'
           '\n'
           '📍 新宿駅\n'
+          'https://maps.google.com/?q=35.69,139.7\n'
           '\n'
-          'Aimachiでお店を見つけられます👇\n'
+          'Aimachi で全員の最寄り駅から計算した集合場所です\n'
           'https://apps.apple.com/jp/app/aimachi/id6761008332';
 
       expect(
@@ -241,7 +240,7 @@ void main() {
       final text = ShareUtils.buildLineTextForMeetingPoints(state);
 
       expect(
-        text.contains('\n🗓 4/30\n\n候補の集合駅\n'),
+        text.contains('\n🗓 4/30\n\n📍 新宿駅\n'),
         isTrue,
         reason:
             'date のみのとき parts.join(" ") = "M/D" になり時刻が付かない。\n'
@@ -260,7 +259,7 @@ void main() {
       final text = ShareUtils.buildLineTextForMeetingPoints(state);
 
       expect(
-        text.contains('\n🗓 19:30\n\n候補の集合駅\n'),
+        text.contains('\n🗓 19:30\n\n📍 新宿駅\n'),
         isTrue,
         reason:
             'time のみのとき parts.join(" ") = "HH:MM" になり日付が付かない。\n'
@@ -279,7 +278,7 @@ void main() {
       final text = ShareUtils.buildLineTextForMeetingPoints(state);
 
       expect(
-        text.contains('\n🗓 4/30 19:30\n\n候補の集合駅\n'),
+        text.contains('\n🗓 4/30 19:30\n\n📍 新宿駅\n'),
         isTrue,
         reason:
             '両方あるとき "M/D HH:MM" の順序・半角スペース連結が崩れた可能性。\n'
@@ -370,9 +369,10 @@ void main() {
 
       final text = ShareUtils.buildLineTextForMeetingPoints(state);
 
-      // 1 件目（新宿）は participantTimes 空 → 📍 行直後に空行 + 📍 渋谷駅 が続く
+      // 1 件目（新宿）は participantTimes 空 → 📍 行直後に map URL + 空行 + 📍 渋谷駅
       expect(
-        text.contains('📍 新宿駅\n\n📍 渋谷駅\n'),
+        text.contains(
+            '📍 新宿駅\nhttps://maps.google.com/?q=35.69,139.7\n\n📍 渋谷駅\n'),
         isTrue,
         reason:
             'participantTimes 空のとき ⏱ 行は出ない仕様（isNotEmpty ガード）。\n'
@@ -418,22 +418,23 @@ void main() {
       final text = ShareUtils.buildLineTextForMeetingPoints(state);
 
       const expected =
-          'みんなで集まれる駅の候補です（Aimachiより）\n'
+          '集合場所の候補です\n'
           '\n'
           '🗓 4/30 19:30\n'
           '\n'
-          '候補の集合駅\n'
-          '\n'
           '📍 新宿駅\n'
           '⏱ あや 12分 / ゆう 8分\n'
+          'https://maps.google.com/?q=35.69,139.7\n'
           '\n'
           '📍 渋谷駅\n'
           '⏱ あや 15分 / ゆう 5分\n'
+          'https://maps.google.com/?q=35.69,139.7\n'
           '\n'
           '📍 池袋駅\n'
           '⏱ あや 10分 / ゆう 11分\n'
+          'https://maps.google.com/?q=35.69,139.7\n'
           '\n'
-          'Aimachiでお店を見つけられます👇\n'
+          'Aimachi で全員の最寄り駅から計算した集合場所です\n'
           'https://apps.apple.com/jp/app/aimachi/id6761008332';
 
       expect(
@@ -448,12 +449,12 @@ void main() {
             '  → 空行 → 📍駅1 → ⏱行1\n'
             '  → 空行 → 📍駅2 → ⏱行2\n'
             '  → 空行 → 📍駅3 → ⏱行3\n'
-            '  → 空行 → "Aimachiでお店を見つけられます👇"\n'
+            '  → 空行 → "Aimachi"\n'
             '  → App Store URL（末尾改行なし）\n'
             '\n'
             '注意: 各 📍 ブロックの **前** に空行が入る（for ループ先頭の\n'
             'writeln("")）。最後の ⏱ 行直後にも 1 件分空行があり、その後に\n'
-            '"Aimachiでお店を見つけられます👇" が続く。',
+            '"Aimachi" が続く。',
       );
     });
   });

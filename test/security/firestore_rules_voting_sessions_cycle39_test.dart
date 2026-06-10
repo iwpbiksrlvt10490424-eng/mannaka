@@ -405,6 +405,30 @@ service cloud.firestore {
       allow read: if true;
       allow write: if request.auth != null;
     }
+    // 飲食店検索結果のキャッシュ v2（公開情報、service/Functions のリネーム先）
+    // write は top-level キー形状 + 型を固定し、想定外フィールド注入と
+    // restaurants への list 以外の書込（reader のパース破壊）を遮断する。
+    match /restaurant_cache_v2/{document=**} {
+      allow read: if true;
+      allow write: if request.auth != null
+          && request.resource.data.keys().hasOnly(['restaurants', 'cached_at'])
+          && request.resource.data.restaurants is list
+          && request.resource.data.cached_at is timestamp;
+    }
+    // Google Places 口コミのキャッシュ（公開情報、API コスト節約用）
+    // write は top-level キー形状 + 型を固定する（reviews は list 必須）。
+    match /place_reviews_cache/{document=**} {
+      allow read: if true;
+      allow write: if request.auth != null
+          && request.resource.data.keys().hasOnly(['reviews', 'cached_at'])
+          && request.resource.data.reviews is list
+          && request.resource.data.cached_at is timestamp;
+    }
+    // Cloud Functions 専用検索キャッシュ（admin SDK 経由のみアクセス）。
+    // 一般クライアントからの直接アクセスは拒否。
+    match /search_midpoint_cache_v1/{document=**} {
+      allow read, write: if false;
+    }
     // LINE 共有開始ログ（分析用、書き込みのみ・読み取り無し）
     match /line_share_initiated/{docId} {
       allow create: if true;

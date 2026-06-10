@@ -148,8 +148,8 @@ class RestaurantCard extends StatelessWidget {
                         ],
                       ],
                     ),
-                    // 評価（ある場合のみ）
-                    if (restaurant.hasRating && restaurant.rating! > 0) ...[
+                    // 評価（kShowStarRating=false で非表示）
+                    if (kShowStarRating && restaurant.hasRating && restaurant.rating! > 0) ...[
                       const SizedBox(height: 4),
                       Row(
                         children: [
@@ -242,22 +242,28 @@ class RestaurantCard extends StatelessWidget {
   }
 }
 
+/// 写真なし店舗のプレースホルダー。
+/// カテゴリ別の柔らかい背景色 + フォーク&スプーンアイコンで統一感を出す。
+/// 「NO IMAGE」の冷たいテキスト表示を撤去し、見られても恥ずかしくないデザインに。
 Widget _photoFallback(Color bg) {
   return Container(
     width: 80,
     height: 80,
-    color: const Color(0xFFEEEEEE),
-    child: Center(
-      child: Text(
-        'NO\nIMAGE',
-        textAlign: TextAlign.center,
-        style: TextStyle(
-          fontSize: 9,
-          fontWeight: FontWeight.w600,
-          color: Colors.grey.shade500,
-          height: 1.3,
-        ),
+    decoration: BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [
+          bg,
+          Color.lerp(bg, Colors.white, 0.4) ?? bg,
+        ],
       ),
+    ),
+    alignment: Alignment.center,
+    child: Icon(
+      Icons.restaurant_rounded,
+      size: 32,
+      color: Colors.black.withValues(alpha: 0.18),
     ),
   );
 }

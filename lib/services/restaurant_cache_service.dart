@@ -5,11 +5,18 @@ import '../models/restaurant.dart';
 
 /// Firestore-based restaurant search result cache.
 /// Cache key: centroid lat/lng rounded to 3 decimal places (~100m grid).
-/// TTL: 15 minutes.
+///
+/// コスト最適化: TTL を 15 分 → 30 日に延長。Aimachi のお店情報は
+/// 1日で変わらないため、15分 TTL では同じ駅で日に何回も Google Places を
+/// 叩き直してしまう。30日に伸ばすことで重複検索を排除する。
+/// 副作用: 新規開店店舗が30日反映遅延するが、UX 上ほぼ問題ない。
 class RestaurantCacheService {
   static final _db = FirebaseFirestore.instance;
-  static const _collection = 'restaurant_cache';
-  static const _ttlMinutes = 15;
+  // コレクション名に v2 を付けて旧キャッシュを実質無効化。
+  // 旧 restaurant_cache には 5 枚分の Photo URL が保存されているため、
+  // 表示時に旧 URL が読まれて課金される問題を回避する。
+  static const _collection = 'restaurant_cache_v2';
+  static const _ttlMinutes = 30 * 24 * 60; // 30日 = 43200分
   static const _readTimeout = Duration(seconds: 5);
   static const _writeTimeout = Duration(seconds: 3);
 

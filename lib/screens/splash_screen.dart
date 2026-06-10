@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:app_tracking_transparency/app_tracking_transparency.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
+import '../services/interstitial_ad_service.dart';
 import '../providers/onboarding_provider.dart';
 import '../providers/profile_provider.dart';
 import '../theme/app_theme.dart';
@@ -56,6 +57,9 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
     }
     try {
       await MobileAds.instance.initialize();
+      // 起動直後に Interstitial をプリロード。
+      // 検索 5 回目で表示するときに既にロード済みの状態にしておく。
+      InterstitialAdService.preload();
     } catch (e) {
       developer.log('MobileAds 初期化エラー: ${e.runtimeType}',
           name: 'SplashScreen');

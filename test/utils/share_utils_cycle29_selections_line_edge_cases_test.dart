@@ -150,15 +150,14 @@ void main() {
           '%E5%A0%82%20%E6%B8%8B%E8%B0%B7';
 
       const expected =
-          'Aimachiで探したお店の候補を共有します\n'
+          'お店の候補です\n'
           '\n'
           '\n'
           '1. テスト食堂（渋谷駅）\n'
           '  イタリアン / 予算情報なし\n'
           '  $fallback\n'
           '\n'
-          '1回で送れるのは5件までです\n'
-          'あなたもAimachi（無料）で同じ条件のお店を探してみましょう👇\n'
+          'Aimachi で集合場所のまんなかから探したお店です\n'
           'https://apps.apple.com/jp/app/aimachi/id6761008332';
 
       expect(
@@ -256,7 +255,7 @@ void main() {
       );
     });
 
-    test('rating=0.1 のとき ★0.1 メタが付く（境界の直上）', () {
+    test('rating=0.1 でも ★ メタは出ない（v1.0.9+4 で ★ 全廃）', () {
       final r = _restaurant(
         id: 'r1',
         name: 'テスト食堂',
@@ -274,11 +273,14 @@ void main() {
       );
 
       expect(
-        text.contains('  イタリアン / 予算情報なし / ★0.1\n'),
+        text.contains('★'),
+        isFalse,
+        reason: 'v1.0.9+4: ★評価は UI/共有テキスト全廃。',
+      );
+      expect(
+        text.contains('  イタリアン / 予算情報なし\n'),
         isTrue,
-        reason:
-            'rating=0.1（>0 の直上）で ★0.1 メタが meta 末尾に追加される必要がある。\n'
-            'toStringAsFixed(1) で小数 1 桁固定。実際の本文:\n$text',
+        reason: 'meta 行は category と priceStr のみ。',
       );
     });
   });
@@ -616,24 +618,23 @@ void main() {
       );
 
       const expected =
-          'Aimachiで探したお店の候補を共有します\n'
+          'お店の候補です\n'
           '\n'
           '🗓 4/30 19:30\n'
           '\n'
           '1. まんなか食堂（新宿駅）\n'
-          '  イタリアン / ¥3,000〜 / ★4.2\n'
+          '  イタリアン / ¥3,000〜\n'
           '  https://www.hotpepper.jp/strJ001/\n'
           '\n'
           '2. ど真ん中ビストロ（渋谷駅）\n'
-          '  フレンチ / ¥5,000〜 / ★4.5\n'
+          '  フレンチ / ¥5,000〜\n'
           '  https://www.hotpepper.jp/strJ002/\n'
           '\n'
           '3. センターバル（池袋駅）\n'
-          '  スペイン料理 / ¥4,000〜 / ★3.8\n'
+          '  スペイン料理 / ¥4,000〜\n'
           '  https://www.hotpepper.jp/strJ003/\n'
           '\n'
-          '1回で送れるのは5件までです\n'
-          'あなたもAimachi（無料）で同じ条件のお店を探してみましょう👇\n'
+          'Aimachi で集合場所のまんなかから探したお店です\n'
           'https://apps.apple.com/jp/app/aimachi/id6761008332';
 
       expect(

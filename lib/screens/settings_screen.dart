@@ -1,17 +1,14 @@
 import 'dart:developer' as developer;
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:geolocator/geolocator.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../theme/app_theme.dart';
 import '../providers/favorites_provider.dart';
 import '../providers/profile_provider.dart';
-import '../providers/nav_provider.dart';
+import '../providers/nav_provider.dart' show navIndexProvider, coachmarkReplayRequestProvider;
 import '../providers/search_provider.dart';
 import '../data/station_data.dart';
 import '../services/geocoding_service.dart';
@@ -25,12 +22,6 @@ import 'policy_screen.dart';
 import '../utils/share_utils.dart';
 
 
-final _kAgeGroups = <String>[
-  '18歳以下',
-  for (int a = 18; a <= 59; a++) '$a歳',
-  '60歳以上',
-];
-
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
   @override
@@ -39,7 +30,6 @@ class SettingsScreen extends ConsumerStatefulWidget {
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   late final TextEditingController _nameCtrl;
-  final _picker = ImagePicker();
   bool _isNavigating = false;
 
   @override
@@ -51,7 +41,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   Future<void> _loadPrefs() async {
     final prefs = await SharedPreferences.getInstance();
-    final name = prefs.getString('user_nickname') ?? '';
+    // legacy 値（maxLength 導入前に保存された12超）を復元時に書記素12へクランプ。
+    // 参加者名・nickname と同じ数え方（characters.take(12)）で揃える。
+    final name = (prefs.getString('user_nickname') ?? '').characters.take(12).toString();
     final homeStation = prefs.getInt('home_station');
     final homeStationName = prefs.getString('home_station_name');
     final homeStationLat = prefs.getDouble('home_station_lat');
@@ -91,65 +83,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     await prefs.setString('user_nickname', value);
   }
 
-  Future<void> _pickProfileImage() async {
-    if (_isNavigating) return;
-    _isNavigating = true;
-    HapticFeedback.lightImpact();
-    final source = await showModalBottomSheet<ImageSource>(
-      context: context,
-      useRootNavigator: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => Container(
-        decoration: const BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SizedBox(height: 8),
-            Container(
-              width: 40, height: 4,
-              decoration: BoxDecoration(
-                color: AppColors.divider,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-            const SizedBox(height: 16),
-            const Text('プロフィール画像を変更',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 8),
-            ListTile(
-              leading: const Icon(Icons.photo_library_rounded),
-              title: const Text('フォトライブラリから選ぶ'),
-              onTap: () => Navigator.pop(ctx, ImageSource.gallery),
-            ),
-            ListTile(
-              leading: const Icon(Icons.camera_alt_rounded),
-              title: const Text('カメラで撮影する'),
-              onTap: () => Navigator.pop(ctx, ImageSource.camera),
-            ),
-            SizedBox(height: MediaQuery.of(ctx).padding.bottom + 8),
-          ],
-        ),
-      ),
-    );
-    if (mounted) _isNavigating = false;
-    if (source == null) return;
-    final picked = await _picker.pickImage(
-      source: source,
-      maxWidth: 512,
-      maxHeight: 512,
-      imageQuality: 80,
-    );
-    if (picked == null) return;
-    if (!mounted) return;
-    ref.read(profileImagePathProvider.notifier).state = picked.path;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('profile_image_path', picked.path);
-    if (!mounted) return;
-    setState(() {});
-  }
+  // 削除済: _pickProfileImage（プロフィール写真機能の撤去に伴い）
 
   @override
   void dispose() {
@@ -161,8 +95,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Widget build(BuildContext context) {
     final homeStationIdx = ref.watch(homeStationProvider);
     final homeStationData = ref.watch(homeStationDataProvider);
-    final ageGroup = ref.watch(ageGroupProvider);
-    final imagePath = ref.watch(profileImagePathProvider);
     final favorites = ref.watch(favoritesProvider);
 
     return Scaffold(
@@ -175,12 +107,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             foregroundColor: AppColors.textPrimary,
             surfaceTintColor: Colors.transparent,
             scrolledUnderElevation: 0,
+            // 原則4（明確）: タブ名「マイページ」と画面タイトルを一致させて
+            // ユーザーが「今ここ」を即座に認識できるようにする。
             title: const Text(
-              'プロフィール',
+              'マイページ',
               style: TextStyle(
                 color: AppColors.textPrimary,
                 fontSize: 17,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w800,
                 letterSpacing: -0.3,
               ),
             ),
@@ -192,7 +126,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               children: [
                 const SizedBox(height: 8),
 
-                // ─── プロフィールカード ────────────────────────────────
+                // ─── プロフィールカード（シンプル化）────────────────────
+                // 削除済: プロフィール画像、カメラバッジ、年齢チップ。
+                // 残る情報: ニックネーム、よく出発する駅。
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Container(
@@ -202,73 +138,32 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       borderRadius: BorderRadius.circular(20),
                       boxShadow: AppColors.cardShadow,
                     ),
-                    child: Row(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // プロフィール画像
-                        GestureDetector(
-                          onTap: _pickProfileImage,
-                          child: Stack(
-                            children: [
-                              Container(
-                                width: 72,
-                                height: 72,
-                                decoration: BoxDecoration(
-                                  color: AppColors.primaryLight,
-                                  shape: BoxShape.circle,
-                                  image: imagePath != null && File(imagePath).existsSync()
-                                      ? DecorationImage(
-                                          image: FileImage(File(imagePath)),
-                                          fit: BoxFit.cover,
-                                        )
-                                      : null,
-                                ),
-                                // プロフィール画像が未設定時は固定のデフォルト画像（Material アイコン）。
-                                // 名前の頭文字は使わない。
-                                child: imagePath == null ||
-                                        !File(imagePath).existsSync()
-                                    ? const Icon(Icons.person_rounded,
-                                        size: 40, color: AppColors.primary)
-                                    : null,
-                              ),
-                              Positioned(
-                                right: 0,
-                                bottom: 0,
-                                child: Container(
-                                  width: 24,
-                                  height: 24,
-                                  decoration: BoxDecoration(
-                                    color: AppColors.primary,
-                                    shape: BoxShape.circle,
-                                    border: Border.all(
-                                        color: Colors.white, width: 2),
-                                  ),
-                                  child: const Icon(Icons.camera_alt_rounded,
-                                      size: 12, color: Colors.white),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              TextField(
+                        // 名前欄: 左に鉛筆アイコンで編集可能を示すシンプル形。
+                        Row(
+                          children: [
+                            Icon(Icons.edit_rounded,
+                                size: 18, color: Colors.grey.shade500),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: TextField(
                                 controller: _nameCtrl,
                                 onChanged: _saveName,
                                 onTap: () => HapticFeedback.lightImpact(),
+                                maxLength: 12,
                                 style: const TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w700,
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w800,
                                   color: AppColors.textPrimary,
                                 ),
                                 decoration: const InputDecoration(
                                   hintText: 'ニックネームを入力',
                                   hintStyle: TextStyle(
-                                    fontSize: 15,
+                                    fontSize: 17,
                                     color: AppColors.textTertiary,
-                                    fontWeight: FontWeight.w400,
+                                    fontWeight: FontWeight.w500,
                                   ),
                                   isDense: true,
                                   contentPadding: EdgeInsets.zero,
@@ -277,37 +172,40 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                   focusedBorder: InputBorder.none,
                                   fillColor: Colors.transparent,
                                   filled: false,
+                                  counterText: '',
                                 ),
                               ),
-                              const SizedBox(height: 6),
-                              // ホーム駅（タップで選択）
-                              GestureDetector(
-                                onTap: () => _pickHomeStation(context, ref),
-                                child: Text(
-                                  homeStationData != null
-                                      ? '${homeStationData.name}駅'
-                                      : homeStationIdx != null
-                                          ? '${kStations[homeStationIdx]}駅'
-                                          : 'よく出発する駅',
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    color: homeStationIdx != null
-                                        ? AppColors.textSecondary
-                                        : AppColors.primary,
-                                    fontWeight: homeStationIdx != null
-                                        ? FontWeight.w400
-                                        : FontWeight.w600,
-                                    decoration: TextDecoration.underline,
-                                    decorationColor: homeStationIdx != null
-                                        ? AppColors.textSecondary
-                                        : AppColors.primary,
-                                  ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        GestureDetector(
+                          onTap: () => _pickHomeStation(context, ref),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.train_rounded,
+                                  size: 16, color: AppColors.primary),
+                              const SizedBox(width: 6),
+                              Text(
+                                homeStationData != null
+                                    ? '${homeStationData.name}駅'
+                                    : homeStationIdx != null
+                                        ? '${kStations[homeStationIdx]}駅'
+                                        : 'よく出発する駅を設定',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  color: homeStationIdx != null
+                                      ? AppColors.textSecondary
+                                      : AppColors.primary,
+                                  fontWeight: homeStationIdx != null
+                                      ? FontWeight.w500
+                                      : FontWeight.w700,
+                                  decoration: TextDecoration.underline,
+                                  decorationColor: homeStationIdx != null
+                                      ? AppColors.textSecondary
+                                      : AppColors.primary,
                                 ),
                               ),
-                              if (ageGroup != null) ...[
-                                const SizedBox(height: 6),
-                                _MiniChip(ageGroup),
-                              ],
                             ],
                           ),
                         ),
@@ -316,75 +214,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ),
                 ),
 
-                const SizedBox(height: 16),
-
-                // ─── プロフィール詳細 ──────────────────────────────────
-                _SectionLabel('プロフィール詳細'),
-                _SettingsGroup(
-                  children: [
-                    _NavItem(
-                      label: '年代',
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            ageGroup ?? '未設定',
-                            style: TextStyle(
-                              fontSize: 14,
-                              color: ageGroup != null
-                                  ? AppColors.primary
-                                  : AppColors.textTertiary,
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          Icon(Icons.chevron_right_rounded,
-                              size: 20, color: Colors.grey.shade300),
-                        ],
-                      ),
-                      onTap: () => _pickAgeGroup(context, ref),
-                    ),
-                  ],
-                ),
-
-                const SizedBox(height: 16),
-
-                // ─── よく使う条件 ─────────────────────────────────────────────────────
-                _SectionLabel('よく使う条件'),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(16),
-                      boxShadow: AppColors.cardShadow,
-                    ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(16),
-                      child: Column(
-                        children: [
-                          _DefaultConditionTile(
-                            icon: Icons.people_outline_rounded,
-                            label: 'デフォルト人数',
-                            prefKey: 'default_group_size',
-                            options: const ['2人', '3〜4人', '5人以上'],
-                          ),
-                          const Padding(
-                            padding: EdgeInsets.only(left: 16),
-                            child: SizedBox(height: 1, child: ColoredBox(color: Color(0xFFEEEEEE))),
-                          ),
-                          _DefaultConditionTile(
-                            icon: Icons.schedule_rounded,
-                            label: 'よく行くシーン',
-                            prefKey: 'default_time_slot',
-                            options: const ['ランチ', 'カフェ', 'ディナー', '飲み'],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-
                 const SizedBox(height: 24),
+
+                // 削除済: 「よく使う条件」セクション（デフォルト人数 / よく行くシーン）。
+                // 検索画面で都度選ぶ運用に統一。
 
                 // ─── お気に入りの駅 ────────────────────────────────────
                 _SectionLabel('よく使う駅'),
@@ -414,33 +247,58 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                               ],
                             ),
                           ),
+                        // モックアップ準拠 + イラスト性強化:
+                        // 左にピンクの電車アイコン円、駅名（大）、chevron。
+                        // 行タップで削除確認シート。
                         ...favorites.asMap().entries.map((e) {
                           final f = e.value;
                           final isLast = e.key == favorites.length - 1;
                           return Column(
                             children: [
-                              ListTile(
-                                dense: true,
-                                contentPadding: const EdgeInsets.symmetric(
-                                    horizontal: 16, vertical: 4),
-                                title: Text(f.stationName,
-                                    style: const TextStyle(
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.w500)),
-                                trailing: IconButton(
-                                  icon: const Icon(Icons.close,
-                                      size: 18, color: AppColors.textTertiary),
-                                  onPressed: () {
-                                    HapticFeedback.lightImpact();
-                                    ref
-                                        .read(favoritesProvider.notifier)
-                                        .remove(f.stationIndex);
-                                  },
+                              InkWell(
+                                onTap: () => _confirmRemoveFavorite(
+                                    context, ref, f),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 14, vertical: 12),
+                                  child: Row(
+                                    children: [
+                                      // 電車アイコン（ピンク円背景）
+                                      Container(
+                                        width: 34,
+                                        height: 34,
+                                        decoration: const BoxDecoration(
+                                          color: AppColors.primaryLight,
+                                          shape: BoxShape.circle,
+                                        ),
+                                        alignment: Alignment.center,
+                                        child: const Icon(
+                                            Icons.train_rounded,
+                                            size: 18,
+                                            color: AppColors.primary),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        // 他の設定画面の Nav 行と同じデフォルト体に
+                                        // 合わせる（fontSize 15, weight 未指定）。
+                                        child: Text(
+                                          f.stationName,
+                                          style: const TextStyle(
+                                            fontSize: 15,
+                                            color: AppColors.textPrimary,
+                                          ),
+                                        ),
+                                      ),
+                                      Icon(Icons.chevron_right_rounded,
+                                          size: 20,
+                                          color: Colors.grey.shade400),
+                                    ],
+                                  ),
                                 ),
                               ),
                               if (!isLast)
                                 const Padding(
-                                  padding: EdgeInsets.only(left: 16),
+                                  padding: EdgeInsets.only(left: 60),
                                   child: SizedBox(
                                     height: 1,
                                     child: ColoredBox(
@@ -450,51 +308,40 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             ],
                           );
                         }),
-                        if (favorites.isNotEmpty)
-                          const Padding(
-                            padding: EdgeInsets.only(left: 16),
-                            child: SizedBox(
-                              height: 1,
-                              child: ColoredBox(color: Color(0xFFEEEEEE)),
+                        // 3件未満のときだけ「駅を追加」行を表示。上限到達時は
+                        // 画面から消すことでノイズを減らす（カウンター・上限文言も撤去）。
+                        if (favorites.length < 3) ...[
+                          if (favorites.isNotEmpty)
+                            const Padding(
+                              padding: EdgeInsets.only(left: 60),
+                              child: SizedBox(
+                                height: 1,
+                                child: ColoredBox(color: Color(0xFFEEEEEE)),
+                              ),
+                            ),
+                          InkWell(
+                            onTap: () => _addFavoriteStation(context, ref),
+                            child: const Padding(
+                              padding: EdgeInsets.symmetric(
+                                  horizontal: 16, vertical: 14),
+                              child: Row(
+                                children: [
+                                  Icon(Icons.add_rounded,
+                                      size: 18, color: AppColors.primary),
+                                  SizedBox(width: 8),
+                                  Text(
+                                    '駅を追加',
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.primary,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
-                        ListTile(
-                          dense: true,
-                          contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 16, vertical: 4),
-                          leading: Icon(
-                            favorites.length >= 3
-                                ? Icons.block_rounded
-                                : Icons.add_rounded,
-                            color: favorites.length >= 3
-                                ? Colors.grey.shade400
-                                : AppColors.primary,
-                            size: 20,
-                          ),
-                          title: Text(
-                            favorites.length >= 3 ? '3件登録済み（上限）' : '駅を追加',
-                            style: TextStyle(
-                              fontSize: 15,
-                              color: favorites.length >= 3
-                                  ? Colors.grey.shade400
-                                  : AppColors.primary,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          trailing: Text(
-                            '${favorites.length} / 3',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: favorites.length >= 3
-                                  ? AppColors.primary
-                                  : Colors.grey.shade400,
-                            ),
-                          ),
-                          onTap: favorites.length >= 3
-                              ? null
-                              : () => _addFavoriteStation(context, ref),
-                        ),
+                        ],
                       ],
                     ),
                   ),
@@ -502,61 +349,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
                 const SizedBox(height: 24),
 
-                // ─── アプリ設定 ────────────────────────────────────────
-                _SectionLabel('アプリ設定'),
-                _SettingsGroup(
-                  children: [
-                    _NavItem(
-                      icon: Icons.gps_fixed_rounded,
-                      label: '位置情報の設定',
-                      subtitle: '「現在地」ボタンで最寄り駅\n自動選択します',
-                      color: AppColors.primary,
-                      trailing: FutureBuilder<LocationPermission>(
-                        future: Geolocator.checkPermission(),
-                        builder: (context, snap) {
-                          final granted =
-                              snap.data == LocationPermission.always ||
-                                  snap.data == LocationPermission.whileInUse;
-                          return Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                granted ? 'オン' : 'オフ',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  color: granted
-                                      ? AppColors.primary
-                                      : AppColors.textTertiary,
-                                ),
-                              ),
-                              const SizedBox(width: 4),
-                              Icon(Icons.chevron_right_rounded,
-                                  size: 18, color: Colors.grey.shade400),
-                            ],
-                          );
-                        },
-                      ),
-                      onTap: () async {
-                        await Geolocator.openAppSettings();
-                      },
-                    ),
-                    _NavItem(
-                      icon: Icons.help_outline_rounded,
-                      label: '使い方',
-                      subtitle: 'Aimachi の機能をガイド',
-                      color: AppColors.primary,
-                      onTap: () {
-                        Navigator.of(context).push(MaterialPageRoute(
-                          builder: (_) => const TutorialScreen(),
-                        ));
-                      },
-                    ),
-                  ],
-                ),
-
-                const SizedBox(height: 24),
-
                 // ─── 友だちに教える ────────────────────────────────────
+                // 順序変更: 使い方 より「友だちに教える」を上位に配置。
+                // マーケ主軸の LINE シェア導線へのアクセスを優先する。
                 _SectionLabel('友だちに教える'),
                 _SettingsGroup(
                   children: [
@@ -577,10 +372,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       color: const Color(0xFF06C755),
                       subtitle: '友達にAimachi を教えよう',
                       onTap: () async {
-                        final text =
-                            'お店選び、もう迷わない\n\n'
-                            'みんなの駅を入れるだけで、全員が行きやすいお店を自動で提案してくれるよ\n\n'
-                            'Aimachi（無料）\n${ShareUtils.appStoreUrl}';
+                        // E1: 招待文は ShareUtils.buildInviteFriendsText で
+                        // 1 箇所に集約。ホスト名（自分のニックネーム）も差し込み。
+                        final nickname = ref.read(nicknameProvider);
+                        final text = ShareUtils.buildInviteFriendsText(
+                            hostName: nickname);
                         final size = MediaQuery.of(context).size;
                         final ok = await ShareUtils.launchLineWithText(text);
                         if (!ok) {
@@ -618,6 +414,43 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             height: 100,
                           ),
                         );
+                      },
+                    ),
+                  ],
+                ),
+
+                const SizedBox(height: 24),
+
+                // ─── 使い方 ────────────────────────────────────────────
+                _SectionLabel('使い方'),
+                _SettingsGroup(
+                  children: [
+                    _NavItem(
+                      icon: Icons.lightbulb_outline_rounded,
+                      label: '使い方をもう一度見る',
+                      subtitle: '探す画面のコーチマークを再表示',
+                      color: const Color(0xFFF59E0B),
+                      onTap: () {
+                        HapticFeedback.lightImpact();
+                        // 探す タブに切り替え + 再表示リクエスト increment。
+                        // search_screen の listenManual がこれを受けて
+                        // CoachmarkOverlay を起動する（IndexedStack で
+                        // initState が再走しない構成に対応するため）。
+                        ref.read(navIndexProvider.notifier).state = 0;
+                        ref
+                            .read(coachmarkReplayRequestProvider.notifier)
+                            .state++;
+                      },
+                    ),
+                    _NavItem(
+                      icon: Icons.help_outline_rounded,
+                      label: 'Aimachi の使い方',
+                      subtitle: '駅を入れて、LINE で送るまで',
+                      color: AppColors.primary,
+                      onTap: () {
+                        Navigator.of(context).push(MaterialPageRoute(
+                          builder: (_) => const TutorialScreen(),
+                        ));
                       },
                     ),
                   ],
@@ -711,7 +544,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         MaterialPageRoute(builder: (_) => const TermsScreen()),
                       ),
                     ),
-                    _InfoItem(label: 'バージョン', value: '1.0.8'),
+                    _InfoItem(label: 'バージョン', value: '1.0.10'),
                   ],
                 ),
 
@@ -724,71 +557,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
-  Future<void> _pickAgeGroup(BuildContext context, WidgetRef ref) async {
-    if (_isNavigating) return;
-    _isNavigating = true;
-    HapticFeedback.lightImpact();
-    final result = await showModalBottomSheet<String>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (ctx) => Container(
-        height: MediaQuery.of(ctx).size.height * 0.6,
-        decoration: const BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-        ),
-        child: Column(
-          children: [
-            const SizedBox(height: 8),
-            Container(
-              width: 40, height: 4,
-              decoration: BoxDecoration(
-                color: AppColors.divider,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-            const SizedBox(height: 16),
-            const Text('年代',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 8),
-            Expanded(
-              child: ListView(
-                children: [
-                  ..._kAgeGroups.map((g) => ListTile(
-                    title: Text(g, style: const TextStyle(fontSize: 16)),
-                    trailing: ref.watch(ageGroupProvider) == g
-                        ? const Icon(Icons.check_rounded,
-                            color: AppColors.primary)
-                        : null,
-                    onTap: () => Navigator.pop(ctx, g),
-                  )),
-                  ListTile(
-                    title: const Text('回答しない',
-                        style: TextStyle(
-                            fontSize: 16, color: AppColors.textTertiary)),
-                    onTap: () => Navigator.pop(ctx, ''),
-                  ),
-                ],
-              ),
-            ),
-            SizedBox(height: MediaQuery.of(ctx).padding.bottom + 16),
-          ],
-        ),
-      ),
-    );
-    if (result == null) return;
-    final value = result.isEmpty ? null : result;
-    ref.read(ageGroupProvider.notifier).state = value;
-    final prefs = await SharedPreferences.getInstance();
-    if (value != null) {
-      await prefs.setString('age_group', value);
-    } else {
-      await prefs.remove('age_group');
-    }
-    if (mounted) _isNavigating = false;
-  }
-
+  // 削除済: _pickAgeGroup（年代機能の撤去に伴い）
 
   Future<void> _pickHomeStation(BuildContext context, WidgetRef ref) async {
     if (_isNavigating) return;
@@ -851,6 +620,87 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
+  /// よく使う駅の削除確認シート。
+  /// 行タップで開く（X ボタンを撤去したことに伴う代替導線）。
+  Future<void> _confirmRemoveFavorite(
+      BuildContext context, WidgetRef ref, FavoriteStation f) async {
+    HapticFeedback.lightImpact();
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 36,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 16),
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade300,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              Text(
+                '${f.stationName} を「よく使う駅」から外しますか',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                height: 48,
+                child: ElevatedButton(
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    ref
+                        .read(favoritesProvider.notifier)
+                        .remove(f.stationIndex);
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.red.shade400,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12)),
+                  ),
+                  child: const Text('外す',
+                      style: TextStyle(
+                          fontSize: 15, fontWeight: FontWeight.w700)),
+                ),
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                height: 44,
+                child: TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: Text(
+                    'キャンセル',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.grey.shade600,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _addFavoriteStation(
       BuildContext context, WidgetRef ref) async {
     HapticFeedback.lightImpact();
@@ -877,165 +727,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
 }
 
-// ─── デフォルト条件タイル ─────────────────────────────────────────────────────
-class _DefaultConditionTile extends StatefulWidget {
-  const _DefaultConditionTile({
-    required this.icon,
-    required this.label,
-    required this.prefKey,
-    required this.options,
-  });
-  final IconData icon;
-  final String label;
-  final String prefKey;
-  final List<String> options;
-
-  @override
-  State<_DefaultConditionTile> createState() => _DefaultConditionTileState();
-}
-
-class _DefaultConditionTileState extends State<_DefaultConditionTile> {
-  String? _selected;
-
-  @override
-  void initState() {
-    super.initState();
-    SharedPreferences.getInstance().then((p) {
-      final v = p.getString(widget.prefKey);
-      if (mounted) setState(() => _selected = v);
-    });
-  }
-
-  Future<void> _showPicker() async {
-    HapticFeedback.lightImpact();
-    await showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => Container(
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-        ),
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              margin: const EdgeInsets.symmetric(vertical: 10),
-              width: 36, height: 4,
-              decoration: BoxDecoration(
-                color: Colors.grey.shade300,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-            Text(
-              widget.label,
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 16),
-            ...widget.options.map((opt) {
-              final isSelected = _selected == opt;
-              return GestureDetector(
-                onTap: () async {
-                  HapticFeedback.selectionClick();
-                  final next = _selected == opt ? null : opt;
-                  setState(() => _selected = next);
-                  final p = await SharedPreferences.getInstance();
-                  if (next == null) {
-                    p.remove(widget.prefKey);
-                  } else {
-                    p.setString(widget.prefKey, next);
-                  }
-                  if (ctx.mounted) Navigator.pop(ctx);
-                },
-                child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
-                  margin: const EdgeInsets.only(bottom: 8),
-                  decoration: BoxDecoration(
-                    color: isSelected ? AppColors.primaryLight : AppColors.background,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: isSelected ? AppColors.primary : AppColors.divider,
-                      width: isSelected ? 1.5 : 1,
-                    ),
-                  ),
-                  child: Text(
-                    opt,
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: isSelected ? FontWeight.w700 : FontWeight.w400,
-                      color: isSelected ? AppColors.primary : AppColors.textPrimary,
-                    ),
-                  ),
-                ),
-              );
-            }),
-          ],
-        ),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: _showPicker,
-      child: Container(
-        color: Colors.transparent,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        child: Row(
-          children: [
-            Icon(widget.icon, size: 18, color: AppColors.textSecondary),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                widget.label,
-                style: const TextStyle(fontSize: 15, color: AppColors.textPrimary),
-              ),
-            ),
-            Text(
-              _selected ?? '未設定',
-              style: TextStyle(
-                fontSize: 14,
-                color: _selected != null ? AppColors.primary : AppColors.textTertiary,
-              ),
-            ),
-            const SizedBox(width: 6),
-            Icon(Icons.chevron_right_rounded, size: 18, color: Colors.grey.shade400),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ─── ミニチップ ───────────────────────────────────────────────────────────────
-class _MiniChip extends StatelessWidget {
-  const _MiniChip(this.label);
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: AppColors.primaryLight,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Text(
-        label,
-        style: const TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-          color: AppColors.primary,
-        ),
-      ),
-    );
-  }
-}
+// 削除済: _DefaultConditionTile, _MiniChip
+// （よく使う条件・年代表示が撤去されたため）
 
 // ─── セクションラベル ─────────────────────────────────────────────────────────
+// 原則3（階層）: セクションの区切りが一目でわかるよう、文字色を
+// textPrimary、weight を w800 にして本文と明確に分離する。
 class _SectionLabel extends StatelessWidget {
   const _SectionLabel(this.text);
   final String text;
@@ -1048,9 +745,9 @@ class _SectionLabel extends StatelessWidget {
         text,
         style: const TextStyle(
           fontSize: 13,
-          fontWeight: FontWeight.w600,
-          color: AppColors.textSecondary,
-          letterSpacing: 0.3,
+          fontWeight: FontWeight.w800,
+          color: AppColors.textPrimary,
+          letterSpacing: 0.2,
         ),
       ),
     );
@@ -1101,7 +798,6 @@ class _NavItem extends StatelessWidget {
     this.leading,
     this.color = AppColors.primary,
     this.subtitle,
-    this.trailing,
   });
   final IconData? icon;
   /// icon の代わりに任意のウィジェット（LINE アイコン等）を表示
@@ -1110,7 +806,6 @@ class _NavItem extends StatelessWidget {
   final Color color;
   final VoidCallback onTap;
   final String? subtitle;
-  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -1153,9 +848,8 @@ class _NavItem extends StatelessWidget {
                 ],
               ),
             ),
-            trailing ??
-                Icon(Icons.chevron_right_rounded,
-                    color: Colors.grey.shade300, size: 20),
+            Icon(Icons.chevron_right_rounded,
+                color: Colors.grey.shade400, size: 20),
           ],
         ),
       ),

@@ -1,11 +1,9 @@
-import 'dart:convert';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart' as gmap;
-import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
 import '../config/api_config.dart';
 import '../data/station_data.dart';
@@ -17,18 +15,13 @@ import '../services/hotpepper_service.dart';
 import '../services/place_reviews_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/photo_ref.dart';
+import '../utils/reservation_url.dart';
 import '../utils/share_utils.dart';
+import '../widgets/banner_ad_widget.dart';
 
 /// Google Maps ルート検索 URL を構築する。
 String buildGoogleMapsRouteUrl(double lat, double lng) =>
     'https://www.google.com/maps/dir/?api=1&destination=$lat,$lng&travelmode=walking';
-
-/// 予約 URL として許可するかを返す。https:// スキームのみ許可。
-bool isReservationUrlAllowed(String url) {
-  final uri = Uri.tryParse(url);
-  return uri != null && uri.scheme == 'https';
-}
-
 
 /// レストランの緯度経度から最寄り kStation 名を取得（シェア用）
 String _nearestStationName(double lat, double lng) {
@@ -62,8 +55,8 @@ class _RestaurantDetailScreenState extends ConsumerState<RestaurantDetailScreen>
   /// Hotpepper を開いた後にアプリへ戻ってきたら LINE 共有シートを出す
   bool _waitingForReturn = false;
 
-  /// Foursquare /photos エンドポイントから追加取得した写真URL
-  List<String> _extraPhotos = [];
+  // 旧 _extraPhotos（詳細画面で追加取得した写真URL）は廃止。
+  // 検索時の1枚のみ表示するため、merge 経路も簡素化。
 
   @override
   void initState() {
@@ -73,131 +66,18 @@ class _RestaurantDetailScreenState extends ConsumerState<RestaurantDetailScreen>
   }
 
   Future<void> _fetchFoursquarePhotos() async {
-    final r = widget.restaurant;
-
-    if (r.id.startsWith('fsq_')) {
-      // Foursquareのお店: /photos エンドポイントで追加取得
-      await _fetchFsqPhotosByFsqId(r.id.replaceFirst('fsq_', ''));
-    } else {
-      // Hotpepperのお店: ①Foursquareクロス検索 → ②Google Places Photos を並列実行
-      await Future.wait([
-        _fetchPhotosByFoursquareCross(),
-        _fetchGooglePlacesPhotos(),
-      ]);
-    }
+    // コスト削減: 詳細画面で追加の写真取得をすべて廃止。
+    // 旧経路: Foursquare /photos (10枚) + Place Details Legacy (8枚) を毎詳細閲覧で実行。
+    //         1詳細あたり $0.073 程度かかっていた。
+    // 新仕様: 検索時に取得した写真（1枚）だけを表示する。
+    // 追加で写真を見たい場合は「Googleマップで開く」から外部アプリへ。
+    return;
   }
 
-  /// ① Foursquare テキスト検索でお店を特定し写真を取得
-  Future<void> _fetchPhotosByFoursquareCross() async {
-    final r = widget.restaurant;
-    final fsqKey = ApiConfig.foursquareApiKey;
-    if (fsqKey.isEmpty || r.lat == null || r.lng == null) return;
-    try {
-      // テキスト検索でFoursquare venue IDを取得
-      final searchUri = Uri.parse('https://api.foursquare.com/v3/places/search').replace(
-        queryParameters: {
-          'query': r.name,
-          'll': '${r.lat},${r.lng}',
-          'limit': '1',
-          'fields': 'fsq_id',
-        },
-      );
-      final searchRes = await http.get(searchUri, headers: {
-        'Authorization': fsqKey,
-        'Accept': 'application/json',
-      }).timeout(const Duration(seconds: 5));
-      if (searchRes.statusCode != 200) return;
-      final results = (jsonDecode(utf8.decode(searchRes.bodyBytes))['results'] as List<dynamic>?) ?? [];
-      if (results.isEmpty) return;
-      final fsqId = (results.first as Map<String, dynamic>)['fsq_id'] as String?;
-      if (fsqId == null) return;
-      await _fetchFsqPhotosByFsqId(fsqId);
-    } catch (_) {}
-  }
-
-  /// Foursquare /photos エンドポイントで写真取得（共通）
-  Future<void> _fetchFsqPhotosByFsqId(String fsqId) async {
-    final r = widget.restaurant;
-    final apiKey = ApiConfig.foursquareApiKey;
-    if (apiKey.isEmpty) return;
-    try {
-      final uri = Uri.parse(
-          'https://api.foursquare.com/v3/places/$fsqId/photos?limit=10');
-      final response = await http.get(uri, headers: {
-        'Authorization': apiKey,
-        'Accept': 'application/json',
-      }).timeout(const Duration(seconds: 5));
-      if (response.statusCode != 200) return;
-      final data = jsonDecode(utf8.decode(response.bodyBytes)) as List<dynamic>;
-      final existingUrls = {...r.imageUrls, if (r.imageUrl != null) r.imageUrl!};
-      final fetched = <String>[];
-      for (final item in data) {
-        final photo = item as Map<String, dynamic>;
-        final prefix = photo['prefix'] as String?;
-        final suffix = photo['suffix'] as String?;
-        if (prefix != null && suffix != null) {
-          final url = '${prefix}600x600$suffix';
-          if (!existingUrls.contains(url) && !_extraPhotos.contains(url)) fetched.add(url);
-        }
-      }
-      if (fetched.isNotEmpty && mounted) {
-        setState(() => _extraPhotos = [..._extraPhotos, ...fetched]);
-      }
-    } catch (_) {}
-  }
-
-  /// ② Google Places Photos API でお店の写真を取得
-  Future<void> _fetchGooglePlacesPhotos() async {
-    final r = widget.restaurant;
-    final gKey = ApiConfig.googleMapsApiKey;
-    if (gKey.isEmpty || r.lat == null || r.lng == null) return;
-    try {
-      // Text Search でplace_idを取得
-      final searchUri = Uri.parse(
-          'https://maps.googleapis.com/maps/api/place/findplacefromtext/json').replace(
-        queryParameters: {
-          'input': r.name,
-          'inputtype': 'textquery',
-          'locationbias': 'point:${r.lat},${r.lng}',
-          'fields': 'place_id',
-          'language': 'ja',
-          'key': gKey,
-        },
-      );
-      final searchRes = await http.get(searchUri).timeout(const Duration(seconds: 5));
-      if (searchRes.statusCode != 200) return;
-      final candidates = (jsonDecode(utf8.decode(searchRes.bodyBytes))['candidates'] as List<dynamic>?) ?? [];
-      if (candidates.isEmpty) return;
-      final placeId = (candidates.first as Map<String, dynamic>)['place_id'] as String?;
-      if (placeId == null) return;
-
-      // Place Details で photos を取得
-      final detailUri = Uri.parse(
-          'https://maps.googleapis.com/maps/api/place/details/json').replace(
-        queryParameters: {
-          'place_id': placeId,
-          'fields': 'photos',
-          'language': 'ja',
-          'key': gKey,
-        },
-      );
-      final detailRes = await http.get(detailUri).timeout(const Duration(seconds: 5));
-      if (detailRes.statusCode != 200) return;
-      final photoRefs = (jsonDecode(utf8.decode(detailRes.bodyBytes))['result']?['photos'] as List<dynamic>?) ?? [];
-
-      final fetched = <String>[];
-      for (final p in photoRefs.take(8)) {
-        final ref = (p as Map<String, dynamic>)['photo_reference'] as String?;
-        if (ref == null) continue;
-        final url = 'https://maps.googleapis.com/maps/api/place/photo'
-            '?maxwidth=800&photo_reference=$ref&key=$gKey';
-        if (!_extraPhotos.contains(url)) fetched.add(url);
-      }
-      if (fetched.isNotEmpty && mounted) {
-        setState(() => _extraPhotos = [..._extraPhotos, ...fetched]);
-      }
-    } catch (_) {}
-  }
+  // 削除済み: _fetchPhotosByFoursquareCross / _fetchFsqPhotosByFsqId /
+  // _fetchGooglePlacesPhotos （詳細画面で追加で写真を取りに行く経路）。
+  // 1詳細閲覧で Place Details + Place Photos × 8枚 = $0.073 課金されていた。
+  // 履歴から git で復活可能。
 
   @override
   void dispose() {
@@ -220,7 +100,7 @@ class _RestaurantDetailScreenState extends ConsumerState<RestaurantDetailScreen>
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('予約できましたか？',
+        title: const Text('予約できた',
             style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),
         content: Text(
           '予約が完了したらLINEでみんなに\n集合場所を教えましょう。',
@@ -346,12 +226,10 @@ class _RestaurantDetailScreenState extends ConsumerState<RestaurantDetailScreen>
     final basePhotos = r.imageUrls.isNotEmpty
         ? r.imageUrls
         : (r.imageUrl != null ? [r.imageUrl!] : <String>[]);
-    // 5 枚を上限にする（仕様）。基本写真を優先し、足りない分だけ詳細画面で拡張取得した写真で埋める。
-    final merged = <String>[
-      ...basePhotos,
-      ..._extraPhotos.where((u) => !basePhotos.contains(u)),
-    ];
-    final photos = merged.length > 5 ? merged.sublist(0, 5) : merged;
+    // コスト削減ハードキャップ: 詳細画面でも表示は最大1枚に固定。
+    // 旧 Firebase キャッシュに 5 件分 URL があっても 1 枚しか CachedNetworkImage に
+    // 渡らないため、Place Photos 課金（$0.007/枚）を確実に抑える。
+    final photos = basePhotos.take(1).toList();
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -393,7 +271,7 @@ class _RestaurantDetailScreenState extends ConsumerState<RestaurantDetailScreen>
                               fontSize: 24, fontWeight: FontWeight.w800),
                         ),
                       ),
-                      if (r.hasRating && r.rating! > 0)
+                      if (kShowStarRating && r.hasRating && r.rating! > 0)
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
@@ -511,15 +389,16 @@ class _RestaurantDetailScreenState extends ConsumerState<RestaurantDetailScreen>
                       ],
                     ],
                   ),
-                  const SizedBox(height: 16),
-                  // Tertiary: テキストリンクで控えめに（補助の補助）
-                  _NearbyTextLink(restaurant: r),
+                  // 削除済: 「このエリアで他のお店を探す」リンク（機能不要との指示）
                 ],
               ),
             ),
           ),
         ],
       ),
+      // v1.0.9+7: 詳細画面下部に AdMob バナー広告を常駐表示。
+      // ユーザーが店舗詳細を読むタイミング = 検索行動の山場 = 高 CTR 期待。
+      bottomNavigationBar: const BannerAdWidget(),
     );
   }
 }
@@ -1091,72 +970,73 @@ class _GMapCardState extends State<_GMapCard> {
 
   @override
   Widget build(BuildContext context) {
+    // 復元: Google Map を常時表示（地図はあった方が UX 上わかりやすい）。
+    // 1詳細閲覧で $0.007 のコストは受け入れる。
     final pos = gmap.LatLng(widget.restaurant.lat!, widget.restaurant.lng!);
     return ClipRRect(
       borderRadius: BorderRadius.circular(16),
-      child: Stack(
-        children: [
-          SizedBox(
-            height: 180,
-            child: gmap.GoogleMap(
-              initialCameraPosition:
-                  gmap.CameraPosition(target: pos, zoom: 16),
-              onMapCreated: (ctrl) => _ctrl = ctrl,
-              markers: {
-                gmap.Marker(
-                  markerId: const gmap.MarkerId('restaurant'),
-                  position: pos,
-                  infoWindow:
-                      gmap.InfoWindow(title: widget.restaurant.name),
-                ),
-              },
-              myLocationEnabled: false,
-              myLocationButtonEnabled: false,
-              zoomControlsEnabled: false,
-              scrollGesturesEnabled: false,
-              rotateGesturesEnabled: false,
-              tiltGesturesEnabled: false,
-              zoomGesturesEnabled: false,
-              onTap: (_) => _openGoogleMaps(),
+      child: SizedBox(
+        height: 180,
+        child: Stack(
+      children: [
+        gmap.GoogleMap(
+          initialCameraPosition:
+              gmap.CameraPosition(target: pos, zoom: 16),
+          onMapCreated: (ctrl) => _ctrl = ctrl,
+          markers: {
+            gmap.Marker(
+              markerId: const gmap.MarkerId('restaurant'),
+              position: pos,
+              infoWindow:
+                  gmap.InfoWindow(title: widget.restaurant.name),
             ),
-          ),
-          // 「Googleマップで開く」オーバーレイボタン
-          Positioned(
-            top: 10,
-            left: 10,
-            child: GestureDetector(
-              onTap: _openGoogleMaps,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(20),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.15),
-                      blurRadius: 6,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.open_in_new_rounded,
-                        size: 13, color: Colors.grey.shade700),
-                    const SizedBox(width: 4),
-                    Text('Googleマップで開く',
-                        style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.grey.shade700)),
-                  ],
-                ),
+          },
+          myLocationEnabled: false,
+          myLocationButtonEnabled: false,
+          zoomControlsEnabled: false,
+          scrollGesturesEnabled: false,
+          rotateGesturesEnabled: false,
+          tiltGesturesEnabled: false,
+          zoomGesturesEnabled: false,
+          onTap: (_) => _openGoogleMaps(),
+        ),
+        Positioned(
+          top: 10,
+          left: 10,
+          child: GestureDetector(
+            onTap: _openGoogleMaps,
+            child: Container(
+              padding: const EdgeInsets.symmetric(
+                  horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(20),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.15),
+                    blurRadius: 6,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.open_in_new_rounded,
+                      size: 13, color: Colors.grey.shade700),
+                  const SizedBox(width: 4),
+                  Text('Googleマップで開く',
+                      style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.grey.shade700)),
+                ],
               ),
             ),
           ),
-        ],
+        ),
+      ],
+        ),
       ),
     );
   }
@@ -1687,7 +1567,6 @@ class _GoogleReviewsSectionState extends State<_GoogleReviewsSection> {
   bool _loading = true;
   List<PlaceReview> _reviews = const [];
   bool _attempted = false;
-  bool _expanded = false;
 
   @override
   void initState() {
@@ -1730,7 +1609,6 @@ class _GoogleReviewsSectionState extends State<_GoogleReviewsSection> {
   @override
   Widget build(BuildContext context) {
     final total = _reviews.length;
-    final visible = _expanded ? total : total.clamp(0, _initialVisible);
 
     return Container(
       width: double.infinity,
@@ -1811,36 +1689,26 @@ class _GoogleReviewsSectionState extends State<_GoogleReviewsSection> {
               ),
             ),
           ] else ...[
-            ..._reviews.take(visible).map((rev) => _ReviewCard(review: rev)),
+            // 上位 3 件のみアプリ内表示。4 件目以降は Google マップへ誘導。
+            // 4-5 件目もアプリ内展開していた旧仕様は撤去（API コール費は
+            // 同じだが、Google レビューは件数も多くより役立つので外部へ
+            // 流す方が UX 的にも合理的）。
+            ..._reviews.take(_initialVisible).map((rev) => _ReviewCard(review: rev)),
             const SizedBox(height: 8),
-            // 折りたたみ展開 or Google マップ遷移
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton.icon(
-                onPressed: () {
-                  if (!_expanded && total > _initialVisible) {
-                    setState(() => _expanded = true);
-                  } else {
-                    _openGoogleMaps();
-                  }
-                },
-                icon: Icon(
-                  _expanded || total <= _initialVisible
-                      ? Icons.open_in_new_rounded
-                      : Icons.expand_more_rounded,
-                  size: 16,
-                ),
-                label: Text(
-                  _expanded || total <= _initialVisible
-                      ? 'Google マップで続きを見る'
-                      : 'もっと見る（残り ${total - _initialVisible} 件）',
-                  style: const TextStyle(
+                onPressed: _openGoogleMaps,
+                icon: const Icon(Icons.open_in_new_rounded, size: 16),
+                label: const Text(
+                  'Google マップで口コミをもっと見る',
+                  style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
                 style: TextButton.styleFrom(
-                  foregroundColor: AppColors.primary,
+                  foregroundColor: const Color(0xFF1A73E8),
                   padding: EdgeInsets.zero,
                   minimumSize: const Size(0, 32),
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -2078,7 +1946,7 @@ class _NearbyResultsSheet extends StatelessWidget {
                                 ],
                               ),
                             ),
-                            if (r.hasRating && r.rating! > 0) ...[
+                            if (kShowStarRating && r.hasRating && r.rating! > 0) ...[
                               const SizedBox(width: 8),
                               Row(children: [
                                 Icon(Icons.star_rounded,

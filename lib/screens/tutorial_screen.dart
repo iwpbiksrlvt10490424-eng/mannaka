@@ -12,80 +12,58 @@ class TutorialScreen extends ConsumerWidget {
   static const _sections = <_Section>[
     _Section(
       icon: Icons.search_rounded,
-      title: 'まずは駅を入力',
-      body: '参加者の最寄り駅を入れるだけ。\n'
-          'みんなにちょうどいい集合駅を自動で提案します。',
-      where: '「探す」タブ',
+      title: '① 駅を入れる',
+      body: '自分と友達の最寄り駅を入れるだけ。\n'
+          '全員が公平に集まれる駅周辺のお店を提案します。',
+      where: '探すタブ',
     ),
     _Section(
-      icon: Icons.gps_fixed_rounded,
-      title: '現在地で最寄り駅を自動入力',
-      body: '位置情報を ON にすると、\n'
-          '自分の最寄り駅が自動で入ります。',
-      where: 'マイページ > 位置情報の設定',
+      icon: Icons.group_add_rounded,
+      title: '② 友達を追加（最大9人）',
+      body: '名前と駅を入れるだけ。よく集まる人は\n'
+          '「このメンバーを保存」で次回ワンタップ。',
+      where: '探すタブ',
     ),
     _Section(
-      icon: Icons.event_available_rounded,
-      title: '日付と予約時間を決める',
-      body: 'その時間に開いているお店だけを提案。',
-      where: '「探す」画面の日付バー',
+      icon: Icons.tune_rounded,
+      title: '③ 詳細条件で絞り込み（任意）',
+      body: '日程・予算・シーン・個室など、\n'
+          'こだわりがあれば「詳細条件」を開いて選びます。',
+      where: '探すタブ',
     ),
     _Section(
-      icon: Icons.add_circle_outline_rounded,
-      title: '候補のカードに「+」で追加',
-      body: 'お店カードの右上「+」をタップすると候補に入ります。\n'
-          '駅タブを跨いでも選択は保持されます。',
-      where: '検索結果画面',
+      icon: Icons.restaurant_rounded,
+      title: '④ 真ん中のお店を探す',
+      body: '全員の駅と条件が決まったらタップ。\n'
+          '集合駅と店舗候補が一覧で出ます。',
+      where: '探すタブ下部のボタン',
     ),
     _Section(
       icon: Icons.chat_rounded,
-      title: 'まとめてLINEで送る',
-      body: '下部の「N件をLINEで送る」で一気に共有。\n'
-          '1回で送れるのは5件までです。',
-      where: '検索結果画面の下部バー',
+      title: '⑤ 結果をLINEで共有',
+      body: '気になる店を最大5件まで選んでLINEへ。\n'
+          '集合駅は別ボタンでまとめて送れます。',
+      where: '結果画面の下部バー / 集合場所カード',
     ),
     _Section(
-      icon: Icons.train_rounded,
-      title: '集合場所をLINEで共有',
-      body: '結果画面の上にある集合場所カードから、\n'
-          '駅と参加者の移動時間をまとめてLINEで送れます。',
-      where: '検索結果画面の集合場所カード',
-    ),
-    _Section(
-      icon: Icons.storefront_rounded,
-      title: '店舗リンクは Google へ',
-      body: 'LINE 本文の店舗リンクをタップすると\n'
-          'Google の店舗ページ（口コミ・写真・メニュー）が開きます。',
-      where: 'LINE で受信した本文のリンク',
-    ),
-    _Section(
-      icon: Icons.bookmark_outline,
+      icon: Icons.bookmark_outline_rounded,
       title: '見たお店だけが履歴に残る',
-      body: '詳細を開いて確認したお店だけが「履歴」タブに残ります。\n'
+      body: '詳細を開いたお店だけが履歴に残ります。\n'
           '集合駅ごとに自動で整理されます。',
-      where: '「履歴」タブ',
+      where: '履歴タブ',
     ),
     _Section(
-      icon: Icons.check_circle_rounded,
+      icon: Icons.event_available_rounded,
       title: '予定・行ったお店を記録',
-      body: '予約したお店・行ったお店を手動で追加して\n'
-          'グループ単位で記録を振り返れます。',
-      where: '予定 / 行ったお店 画面の「+」',
-    ),
-    _Section(
-      icon: Icons.filter_list_rounded,
-      title: '条件で絞り込み',
-      body: '探す画面では「詳細条件」を開くと、日程・シーン・\n'
-          '個室・予算など細かく指定できます。\n'
-          '結果画面の右上「条件を変更」からも調整できます。',
-      where: '探す画面 / 結果画面',
+      body: '予約したお店や行ったお店を手動で追加。\n'
+          '日付とメモを残せます。',
+      where: '予定 / 行ったお店',
     ),
     _Section(
       icon: Icons.open_in_new_rounded,
-      title: '予約は外部の予約サイトで',
-      body: '「予約ページへ進む」を押すと、外部の予約サイト\n'
-          '（Hotpepper など）が開きます。\n'
-          'アプリ内では予約は完結しません。',
+      title: '予約は外部サイトで',
+      body: '「予約ページへ進む」を押すと、Hotpepper など\n'
+          '外部の予約サイトが開きます。',
       where: 'お店の詳細画面',
     ),
   ];

@@ -223,7 +223,7 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen>
         foregroundColor: AppColors.textPrimary,
         centerTitle: true,
         title: const Text(
-          'Aimaのお店',
+          'みんなに合うお店',
           style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
         ),
         actions: [
@@ -362,7 +362,21 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen>
                 ? const _SkeletonTab()
                 : results.isEmpty
                     ? _EmptyState(
-                        onReset: () => notifier.clearRestaurantCategories())
+                        // 通信エラー由来か「本当に0件」かを区別して表示（UX改善P0）
+                        failed: state.errorMessage != null,
+                        hints: [
+                          if (state.restaurantCategories.isNotEmpty)
+                            'ジャンル: ${state.restaurantCategories.join('・')}',
+                          if (state.maxBudget > 0) '予算上限 ¥${state.maxBudget}',
+                          if (state.showPrivateRoom) '個室あり',
+                          if (state.showFreeDrink) '飲み放題あり',
+                          if (state.excludeChains) 'チェーン店を除外',
+                          if (state.reservableOnly) '予約可のみ',
+                        ],
+                        onRetry: () => notifier.calculate(),
+                        onClearAll: () =>
+                            notifier.clearAllFiltersAndRecalculate(),
+                      )
                     : TabBarView(
                         controller: tab,
                         children: results.take(5).toList().map((point) {
@@ -570,7 +584,9 @@ class _SelectionShareBarState extends State<_SelectionShareBar> {
                           size: 20, filled: false, iconColor: Colors.white),
                       const SizedBox(width: 8),
                       Text(
-                        '${widget.count}件をLINEで送る',
+                        // 上部スポットライトカードの「集合場所をLINEで送る」と
+                        // 役割を区別。こちらは選んだ店舗候補のシェア。
+                        'お店${widget.count}件をLINEで送る',
                         style: const TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w800,
@@ -829,9 +845,22 @@ class _MeetingPointTabState extends ConsumerState<_MeetingPointTab> {
                         divider,
                         Expanded(
                           child: _EmptyState(
-                            onReset: () {
-                              widget.notifier.clearRestaurantCategories();
+                            failed: widget.state.errorMessage != null,
+                            hints: [
+                              if (_selectedCategories.isNotEmpty ||
+                                  widget.state.restaurantCategories.isNotEmpty)
+                                'ジャンル指定',
+                              if (widget.state.maxBudget > 0)
+                                '予算上限 ¥${widget.state.maxBudget}',
+                              if (widget.state.showPrivateRoom) '個室あり',
+                              if (widget.state.showFreeDrink) '飲み放題あり',
+                              if (widget.state.excludeChains) 'チェーン店を除外',
+                              if (widget.state.reservableOnly) '予約可のみ',
+                            ],
+                            onRetry: () => widget.notifier.calculate(),
+                            onClearAll: () {
                               setState(() => _selectedCategories.clear());
+                              widget.notifier.clearAllFiltersAndRecalculate();
                             },
                           ),
                         ),
@@ -883,48 +912,81 @@ class _MeetingPointTabState extends ConsumerState<_MeetingPointTab> {
                                     rank: storeIdx + 1,
                                     onTap: openDetail,
                                   );
-                            // カードは詳細を開く。右上の丸 + ボタンで選択。
+                            // カードは詳細を開く。LINE 候補ピルはカード上端を
+                            // 跨ぐ位置に置き、店名や写真と重ならず視認性を上げる。
                             return Stack(
+                              clipBehavior: Clip.none,
                               children: [
                                 card,
                                 Positioned(
-                                  top: 10,
-                                  right: 10,
-                                  child: GestureDetector(
-                                    behavior: HitTestBehavior.opaque,
-                                    onTap: () {
-                                      HapticFeedback.selectionClick();
-                                      widget.onToggleSelect(s);
-                                    },
-                                    child: Container(
-                                      width: 34,
-                                      height: 34,
-                                      decoration: BoxDecoration(
-                                        color: selected
-                                            ? const Color(0xFF06C755)
-                                            : Colors.white,
-                                        shape: BoxShape.circle,
-                                        boxShadow: [
-                                          BoxShadow(
-                                            color: Colors.black
-                                                .withValues(alpha: 0.08),
-                                            blurRadius: 4,
-                                            offset: const Offset(0, 1),
-                                          ),
-                                        ],
-                                        border: Border.all(
+                                  top: -14,
+                                  right: 14,
+                                  child: Semantics(
+                                    button: true,
+                                    selected: selected,
+                                    label: selected
+                                        ? 'LINE 候補から外す'
+                                        : 'LINE 候補に追加',
+                                    child: GestureDetector(
+                                      behavior: HitTestBehavior.opaque,
+                                      onTap: () {
+                                        HapticFeedback.selectionClick();
+                                        widget.onToggleSelect(s);
+                                      },
+                                      child: AnimatedContainer(
+                                        duration:
+                                            const Duration(milliseconds: 150),
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 10, vertical: 6),
+                                        decoration: BoxDecoration(
                                           color: selected
                                               ? const Color(0xFF06C755)
-                                              : AppColors.divider,
-                                          width: 1.5,
+                                              : Colors.white,
+                                          borderRadius:
+                                              BorderRadius.circular(20),
+                                          boxShadow: [
+                                            BoxShadow(
+                                              color: Colors.black
+                                                  .withValues(alpha: 0.10),
+                                              blurRadius: 6,
+                                              offset: const Offset(0, 2),
+                                            ),
+                                          ],
+                                          border: Border.all(
+                                            color: selected
+                                                ? const Color(0xFF06C755)
+                                                : AppColors.border,
+                                            width: 1.2,
+                                          ),
                                         ),
-                                      ),
-                                      child: Icon(
-                                        selected ? Icons.check : Icons.add,
-                                        color: selected
-                                            ? Colors.white
-                                            : AppColors.textSecondary,
-                                        size: 20,
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              selected
+                                                  ? Icons.check_rounded
+                                                  : Icons.add_rounded,
+                                              color: selected
+                                                  ? Colors.white
+                                                  : AppColors.primary,
+                                              size: 16,
+                                            ),
+                                            const SizedBox(width: 4),
+                                            Text(
+                                              selected
+                                                  ? '追加済み'
+                                                  : 'LINE候補',
+                                              style: TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w800,
+                                                color: selected
+                                                    ? Colors.white
+                                                    : AppColors.primary,
+                                                letterSpacing: -0.2,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -1093,7 +1155,7 @@ class _HeroCard extends StatelessWidget {
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
                               color: AppColors.textPrimary)),
-                      if (r.hasRating && r.rating! > 0) ...[
+                      if (kShowStarRating && r.hasRating && r.rating! > 0) ...[
                         const SizedBox(width: 10),
                         const Icon(Icons.star_rounded,
                             size: 15, color: Color(0xFFF5B301)),
@@ -1111,7 +1173,7 @@ class _HeroCard extends StatelessWidget {
                                   color: AppColors.textTertiary)),
                         ],
                       ],
-                      if ((r.rating ?? 0) >= 4.0) ...[
+                      if (kShowStarRating && (r.rating ?? 0) >= 4.0) ...[
                         const SizedBox(width: 8),
                         Container(
                           padding: const EdgeInsets.symmetric(
@@ -1160,26 +1222,36 @@ class _HeroCard extends StatelessWidget {
   }
 }
 
+/// 写真なし店舗用プレースホルダー（ヒーローカード等の大きな表示用）。
+/// カテゴリ別の柔らかいグラデ + フォーク&スプーンアイコンで、
+/// "NO IMAGE" テキストを使わずに自然に欠落を示す。
 Widget _imageFallback(Color bg, double iconSize) => Container(
-      color: const Color(0xFFEEEEEE),
-      child: Center(
-        child: Text(
-          'NO\nIMAGE',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: iconSize * 0.18,
-            fontWeight: FontWeight.w600,
-            color: Colors.grey.shade500,
-            height: 1.3,
-          ),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            bg,
+            Color.lerp(bg, Colors.white, 0.4) ?? bg,
+          ],
         ),
+      ),
+      alignment: Alignment.center,
+      child: Icon(
+        Icons.restaurant_rounded,
+        size: iconSize,
+        color: Colors.black.withValues(alpha: 0.18),
       ),
     );
 
 /// ヒーローカード用の写真リストを取得。
 /// imageUrls にデータがあればそれを使い、無ければ単一の imageUrl にフォールバック。
+/// コスト削減ハードキャップ: 表示は **最大1枚** に固定。
+/// データ層に何枚あっても1枚しか CachedNetworkImage に渡らないので、
+/// 表示時の Place Photos 課金（$0.007/枚）を確実に1枚分に抑える。
+/// 既存 Firebase キャッシュに 5枚分の URL が残っているケースの安全網。
 List<String> _collectImageUrls(Restaurant r) {
-  if (r.imageUrls.isNotEmpty) return r.imageUrls;
+  if (r.imageUrls.isNotEmpty) return r.imageUrls.take(1).toList();
   if (r.imageUrl != null && r.imageUrl!.isNotEmpty) return [r.imageUrl!];
   return const [];
 }
@@ -1394,24 +1466,20 @@ class _CompactCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 2),
-                  // 店名 + 評価
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          r.name,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.textPrimary,
-                            height: 1.2,
-                          ),
-                        ),
+                  // 店名 — 右上の「LINE候補」ピル分の余白を確保して被り防止
+                  Padding(
+                    padding: const EdgeInsets.only(right: 96),
+                    child: Text(
+                      r.name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                        height: 1.2,
                       ),
-                    ],
+                    ),
                   ),
                   const SizedBox(height: 4),
                   Text(
@@ -1429,7 +1497,7 @@ class _CompactCard extends StatelessWidget {
                     runSpacing: 4,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      if (r.hasRating && r.rating! > 0)
+                      if (kShowStarRating && r.hasRating && r.rating! > 0)
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -1511,9 +1579,40 @@ class _MeetingPointSpotlightCard extends ConsumerWidget {
         searchProvider.select((s) => s.participants.length));
     final isSingle = participantCount == 1;
 
-    // 実機 FB 反映: 縦領域を圧迫していたため簡素化。
-    // 削除: 移動時間の差 box / 選び方 footer / 副題「みんなが集まりやすい場所」
-    // 残す: 駅名（やや縮小）+ 参加者チップ + LINE 共有ボタン（コンパクト）
+    // 原則8（LINE最短経路）: 集合駅シェアは主動線なので solid 緑ボタン化。
+    // 原則2（即店）: 1人時はそもそも「集合」概念がないので、スポットライト全体を
+    // 圧縮表示（駅名のみ・LINE ボタン非表示）にして店リストの視認性を上げる。
+    if (isSingle) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+        decoration: BoxDecoration(
+          color: AppColors.primary.withValues(alpha: 0.05),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.train_rounded,
+                color: AppColors.primary, size: 18),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                '${point.stationName}駅 周辺のおすすめ',
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.textPrimary,
+                  letterSpacing: -0.3,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    // 複数人: 集合駅情報 + LINE 共有を強調
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
@@ -1530,14 +1629,13 @@ class _MeetingPointSpotlightCard extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // 駅アイコン + 駅名（横一行、LINE ボタンは別行に）
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Container(
                 width: 32,
                 height: 32,
-                decoration: BoxDecoration(
+                decoration: const BoxDecoration(
                   color: AppColors.primary,
                   shape: BoxShape.circle,
                 ),
@@ -1547,9 +1645,7 @@ class _MeetingPointSpotlightCard extends ConsumerWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  isSingle
-                      ? '${point.stationName}駅 周辺のおすすめ'
-                      : '${point.stationName}駅',
+                  '${point.stationName}駅',
                   style: const TextStyle(
                     fontSize: 19,
                     fontWeight: FontWeight.w900,
@@ -1562,46 +1658,47 @@ class _MeetingPointSpotlightCard extends ConsumerWidget {
               ),
             ],
           ),
-          // 個別の移動時間（複数人 + 移動時間が計算済みのときのみ表示）
-          if (hasIndividualTimes && !isSingle) ...[
+          if (hasIndividualTimes) ...[
             const SizedBox(height: 8),
             _ParticipantTimes(times: point.participantTimes),
           ],
-          // LINE 共有: フル幅のボタンで「この場所をLINEで共有」を明示
-          // （AppBar 右上の緑チップは廃止し、こちらに集約）
           const SizedBox(height: 10),
+          // LINE 共有: solid 緑で「集合場所をシェア」と明示。
+          // 下部の「N件をLINEで送る」（候補店シェア）と役割を区別する文言に変更。
           SizedBox(
             width: double.infinity,
-            height: 40,
-            child: OutlinedButton.icon(
-              onPressed: () async {
-                HapticFeedback.mediumImpact();
-                final messenger = ScaffoldMessenger.of(context);
-                final state = ref.read(searchProvider);
-                final ok =
-                    await ShareUtils.shareMeetingPointsToLine(state);
-                if (!ok) {
-                  messenger.showSnackBar(
-                    const SnackBar(
-                      content: Text('LINE がインストールされていません'),
-                      behavior: SnackBarBehavior.floating,
-                    ),
-                  );
-                }
-              },
-              icon: const LineIcon(
-                  size: 16,
-                  filled: false,
-                  iconColor: Color(0xFF06C755)),
-              label: const Text('この場所をLINEで共有',
-                  style: TextStyle(
-                      fontSize: 13, fontWeight: FontWeight.w700)),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: const Color(0xFF06C755),
-                side: const BorderSide(
-                    color: Color(0xFF06C755), width: 1.4),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10)),
+            height: 44,
+            child: Semantics(
+              button: true,
+              label: '集合場所をLINEで送る',
+              child: ElevatedButton.icon(
+                onPressed: () async {
+                  HapticFeedback.mediumImpact();
+                  final messenger = ScaffoldMessenger.of(context);
+                  final state = ref.read(searchProvider);
+                  final ok =
+                      await ShareUtils.shareMeetingPointsToLine(state);
+                  if (!ok) {
+                    messenger.showSnackBar(
+                      const SnackBar(
+                        content: Text('LINE がインストールされていません'),
+                        behavior: SnackBarBehavior.floating,
+                      ),
+                    );
+                  }
+                },
+                icon: const LineIcon(
+                    size: 18, filled: false, iconColor: Colors.white),
+                label: const Text('集合場所をLINEで送る',
+                    style: TextStyle(
+                        fontSize: 14, fontWeight: FontWeight.w800)),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF06C755),
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10)),
+                ),
               ),
             ),
           ),
@@ -1677,7 +1774,8 @@ class FactBadges {
     if (r.hasPrivateRoom && badges.length < 2) {
       badges.add(_SmallBadge('個室', const Color(0xFF7C3AED)));
     }
-    if ((r.rating ?? 0) >= 4.0 && badges.length < 2) {
+    // v1.0.9+4: 「高評価」バッジは rating ベースのため非表示化。
+    if (kShowStarRating && (r.rating ?? 0) >= 4.0 && badges.length < 2) {
       badges.add(_SmallBadge('高評価', AppColors.primary));
     }
     return badges;
@@ -1776,53 +1874,108 @@ class _SkeletonCard extends StatelessWidget {
 // ─── 空状態 ───────────────────────────────────────────────────────────────────
 
 class _EmptyState extends StatelessWidget {
-  const _EmptyState({required this.onReset});
-  final VoidCallback onReset;
+  const _EmptyState({
+    required this.failed,
+    required this.hints,
+    required this.onRetry,
+    required this.onClearAll,
+  });
+
+  /// true = 通信/検索エラー由来の0件（再試行を促す）
+  /// false = 正常な0件（条件を緩める導線を出す）
+  final bool failed;
+
+  /// 0件の原因になり得る、現在有効な絞り込み条件の一覧
+  final List<String> hints;
+  final VoidCallback onRetry;
+  final VoidCallback onClearAll;
 
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 80,
-            height: 80,
-            decoration: BoxDecoration(
-              color: AppColors.background,
-              shape: BoxShape.circle,
-              border: Border.all(color: AppColors.border, width: 2),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 80,
+              height: 80,
+              decoration: BoxDecoration(
+                color: AppColors.background,
+                shape: BoxShape.circle,
+                border: Border.all(color: AppColors.border, width: 2),
+              ),
+              child: Center(
+                child: Icon(
+                    failed
+                        ? Icons.wifi_off_rounded
+                        : Icons.restaurant_menu_outlined,
+                    size: 36,
+                    color: AppColors.textTertiary),
+              ),
             ),
-            child: const Center(
-              child: Icon(Icons.restaurant_menu_outlined,
-                  size: 36, color: AppColors.textTertiary),
-            ),
-          ),
-          const SizedBox(height: 16),
-          const Text('このエリアでは見つかりませんでした',
-              style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textPrimary)),
-          const SizedBox(height: 6),
-          const Text('ジャンルを広げるか、出発駅を変えてみてください',
+            const SizedBox(height: 16),
+            Text(failed ? '検索に失敗しました' : 'このエリアでは見つかりませんでした',
+                style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary)),
+            const SizedBox(height: 6),
+            Text(
+              failed
+                  ? '通信状況を確認して、もう一度お試しください'
+                  : hints.isEmpty
+                      ? '出発駅を変えてみてください'
+                      : '次の絞り込みが原因の可能性があります',
               style:
-                  TextStyle(fontSize: 13, color: AppColors.textSecondary)),
-          const SizedBox(height: 20),
-          TextButton(
-            onPressed: onReset,
-            style: TextButton.styleFrom(
-              foregroundColor: AppColors.primary,
-              backgroundColor: AppColors.primaryLight,
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10)),
+                  const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+              textAlign: TextAlign.center,
             ),
-            child: const Text('ジャンルを絞り込み解除',
-                style: TextStyle(fontWeight: FontWeight.w600)),
-          ),
-        ],
+            if (!failed && hints.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 8,
+                runSpacing: 8,
+                children: hints
+                    .map((h) => Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: AppColors.background,
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(color: AppColors.border),
+                          ),
+                          child: Text(h,
+                              style: const TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.textSecondary)),
+                        ))
+                    .toList(),
+              ),
+            ],
+            const SizedBox(height: 20),
+            TextButton(
+              onPressed: failed ? onRetry : onClearAll,
+              style: TextButton.styleFrom(
+                foregroundColor: AppColors.primary,
+                backgroundColor: AppColors.primaryLight,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10)),
+              ),
+              child: Text(
+                  failed
+                      ? 'もう一度試す'
+                      : hints.isEmpty
+                          ? '再検索する'
+                          : '条件をすべて解除して再検索',
+                  style: const TextStyle(fontWeight: FontWeight.w600)),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -2035,6 +2188,16 @@ class _ConditionEditSheetState extends ConsumerState<_ConditionEditSheet> {
                   ],
                 ),
               ),
+              // 「予約可のみ」の仕様注記（UX改善P2: Google経由の店が対象外になる旨）
+              if (state.reservableOnly)
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(20, 8, 20, 0),
+                  child: Text(
+                    '※ネット予約に対応した掲載店のみ表示します。対象外の店舗は一覧から外れます',
+                    style: TextStyle(
+                        fontSize: 11, color: AppColors.textTertiary),
+                  ),
+                ),
 
               const SizedBox(height: 24),
               Padding(

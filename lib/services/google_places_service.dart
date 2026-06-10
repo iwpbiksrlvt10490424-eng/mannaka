@@ -135,17 +135,20 @@ class GooglePlacesService {
         : 0;
 
     // photos は `name` フィールドが "places/PLACE_ID/photos/PHOTO_NAME" 形式
-    // media エンドポイントで画像取得できる。最大 5 枚を imageUrls に格納する。
+    // media エンドポイントで画像取得できる。
+    // コスト削減: 5枚 → 1枚に削減。Place Photos は $0.007/枚で、
+    // 検索結果表示時に CachedNetworkImage で実際に読み込んだ枚数分課金される。
+    // maxWidth も 800 → 600 に縮小（より大きい画像はより高い課金階層）。
     final photosRaw = p['photos'] as List?;
     final photoUrls = <String>[];
     if (photosRaw != null) {
       for (final ph in photosRaw) {
-        if (photoUrls.length >= 5) break;
+        if (photoUrls.isNotEmpty) break;
         if (ph is! Map) continue;
         final photoName = ph['name']?.toString();
         if (photoName == null || photoName.isEmpty) continue;
         photoUrls.add(
-          'https://places.googleapis.com/v1/$photoName/media?maxWidthPx=800&key=$apiKey',
+          'https://places.googleapis.com/v1/$photoName/media?maxWidthPx=600&key=$apiKey',
         );
       }
     }

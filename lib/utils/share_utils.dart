@@ -2,32 +2,47 @@ import 'package:flutter/material.dart' show TimeOfDay;
 import 'package:url_launcher/url_launcher.dart';
 import '../models/scored_restaurant.dart';
 import '../providers/search_provider.dart';
+import 'reservation_url.dart';
 
+/// LINE 共有まわりの純関数 + 起動ヘルパー集。
+///
+/// 文面方針（v1.0.9）:
+/// - 押し売りキャッチコピーは置かない（受信側の不快感が一番の DL ブロッカー）
+/// - データそのものを主役にする。装飾語は最小限
+/// - 末尾フッターは「Aimachi」 + App Store URL の 2 行だけで統一
 class ShareUtils {
   static const appStoreId = '6761008332';
   static const appStoreUrl =
       'https://apps.apple.com/jp/app/aimachi/id$appStoreId';
-  /// レビューを直接書き込むダイアログを開く iOS ネイティブURL
+
+  /// レビュー直接書き込みダイアログを開く iOS ネイティブ URL。
   static const appStoreReviewUrl =
       'itms-apps://itunes.apple.com/app/id$appStoreId?action=write-review';
 
-  /// LINE 共有本文末尾のアプリ DL 誘導 CTA。
-  /// 二重定義による片側崩壊（Cycle 16）を防ぐため、参照箇所はこの定数を使う。
-  static const lineDownloadCta =
-      'あなたもAimachi（無料）で同じ条件のお店を探してみましょう👇';
+  /// LINE 共有本文の末尾フッター（ブランド名のみ）。
+  /// 旧 `lineDownloadCta` の「あなたもAimachi（無料）で…」は宣伝感が強く
+  /// 受信側の反応を下げていたため撤去。URL と並べたブランド名 1 行のみ。
+  static const footerBrand = 'Aimachi';
 
-  /// レストラン決定共有本文末尾の決定 CTA。
-  /// share_utils / share_preview_screen の二重定義（Cycle 16 と同型）を
-  /// 防ぐため、参照箇所はこの定数を使う。
-  static const foundOnAimachiCta = 'Aimachi で見つけました';
+  /// 旧フィールド互換（既存テストで参照）。新コードでは footerBrand を使う。
+  static const lineDownloadCta = footerBrand;
 
-  /// Hotpepper 予約後の LINE 本文を組み立てる。
+  /// 末尾フッター（1 行の文脈説明 + App Store URL）を StringBuffer に追加。
+  /// `sb.write(appStoreUrl)` で終わるため最後は改行しない（LINE の URL
+  /// プレビュー表示の都合）。
   ///
-  /// 「Aimachi で予約した」事実 + 店舗情報 + 予約日時（集合日時）+ チームメンバー
-  /// を 1 つのテキストにまとめる。data が無いフィールドは黙って省く。
-  ///
-  /// 呼び出し元: restaurant_detail_screen の予約完了 → LINE 共有フロー。
-  /// 純関数として切り出してあるのでテスト容易（widget 不要）。
+  /// [context] にコンテキスト固有の説明文（例: "Aimachi で予約しました"）を
+  /// 渡すと、その 1 行がブランド名の代わりに入る。デフォルトはブランド名のみ。
+  /// このフックで「Aimachi が何をしたか」を受信側に短く伝え、自然に
+  /// アプリ存在を認知させる（押し売り CTA は使わない）。
+  static void _writeFooter(StringBuffer sb, [String? context]) {
+    sb.writeln('');
+    sb.writeln(context ?? footerBrand);
+    sb.write(appStoreUrl);
+  }
+
+  /// Hotpepper 予約後の LINE 本文。
+  /// 店舗情報・日時・メンバー・地図 URL を順に並べる。data が無い項目は省略。
   static String buildReservationLineText({
     required String restaurantName,
     required String category,
@@ -40,7 +55,7 @@ class ShareUtils {
     required List<String> groupNames,
   }) {
     final sb = StringBuffer();
-    sb.writeln('Aimachiで予約しました');
+    sb.writeln('お店を予約しました');
     sb.writeln('');
     sb.writeln('📍 $restaurantName');
     if (category.isNotEmpty) sb.writeln(category);
@@ -75,23 +90,12 @@ class ShareUtils {
       sb.writeln('https://maps.google.com/maps?q=$lat,$lng');
     }
 
-    // DL 誘導：受信した友人が「次は自分の集まりでも使ってみよう」と思える表現に。
-    // 押し売り感は出さず、価値（みんなの集合場所が早く決まる）を一行で伝える。
-    sb.writeln('');
-    sb.writeln('みんなの集合場所、Aimachiならすぐ決まります');
-    sb.write(appStoreUrl);
+    _writeFooter(sb, 'Aimachi で予約しました');
     return sb.toString();
   }
 
-  /// LINE 本文に入れる「お店ページへのリンク」を**なるべく短く**返す。
-  ///
-  /// 優先順:
-  /// 1. `hotpepperUrl`（約 40 文字固定、日本語エンコード不要）
-  /// 2. lat/lng があれば緯度経度クエリ（約 40 文字、日本語エンコード不要）
-  /// 3. 店名+駅名のテキスト検索（日本語エンコードで長くなる、最終手段）
-  ///
-  /// 過去は (3) のテキスト検索で 80〜100 文字になっていたが、
-  /// lat/lng が分かるならそちらを使えば LINE 本文がスッキリする。
+  /// LINE 本文に入れる「お店ページへのリンク」を短く返す。
+  /// 優先順: Hotpepper URL → lat/lng クエリ → テキスト検索（最終手段）。
   static String shortStoreUrl(
     String? hotpepperUrl,
     String name,
@@ -99,7 +103,10 @@ class ShareUtils {
     double? lat,
     double? lng,
   }) {
-    if (hotpepperUrl != null && hotpepperUrl.trim().isNotEmpty) {
+    // 予約 URL ガードを共有経路にも横展開（Cycle 60）。
+    // 許可（https の hotpepper.jp 系）のときだけそのまま共有し、
+    // 許可外（http 平文 / 別ホスト / 偽装 / 空・空白）は maps へ落とす。
+    if (hotpepperUrl != null && isReservationUrlAllowed(hotpepperUrl)) {
       return hotpepperUrl;
     }
     if (lat != null && lng != null) {
@@ -112,63 +119,9 @@ class ShareUtils {
     return 'https://maps.google.com/?q=${Uri.encodeComponent(bits.join(' '))}';
   }
 
-  /// メインのシェアテキスト（レストラン決定後）
-  /// [includeBackup]: trueのとき代替案も含める
-  static String buildRestaurantShareText(
-    SearchState state, {
-    ScoredRestaurant? primaryScored,
-    bool includeBackup = true,
-  }) {
-    final point = state.selectedMeetingPoint;
-    final top3 = state.sortedRestaurants.take(3).toList();
-
-    final primary = primaryScored ??
-        (top3.isNotEmpty ? top3.first : null);
-    if (primary == null) return '';
-
-    final r = primary.restaurant;
-
-    final timeParts = point?.participantTimes.entries
-            .map((e) => '  ${e.key}：${e.value}分')
-            .join('\n') ??
-        '';
-
-    final sb = StringBuffer();
-    sb.writeln('お店が決まりました');
-    sb.writeln('');
-    sb.writeln(r.name);
-    sb.writeln(r.category);
-    if (r.priceAvg > 0) sb.writeln('予算 ${r.priceStr}');
-    if (r.hasRating && r.rating! >= 3.0) sb.writeln('評価 ${r.ratingStr}');
-    if (timeParts.isNotEmpty) {
-      sb.writeln('');
-      sb.writeln('全員の移動時間');
-      sb.write(timeParts);
-      sb.writeln('');
-    }
-
-    if (includeBackup && top3.length > 1) {
-      sb.writeln('');
-      sb.writeln('代替案');
-      for (int i = 1; i < top3.length && i <= 2; i++) {
-        final alt = top3[i].restaurant;
-        sb.writeln('${alt.name}（${alt.category} / ${alt.priceStr}）');
-      }
-    }
-
-    sb.writeln('');
-    sb.writeln(foundOnAimachiCta);
-    sb.writeln(appStoreUrl);
-
-    return sb.toString();
-  }
-
-  /// ユーザーが選んだ候補（駅を跨いだ順序付きリスト）を LINE で共有するテキスト。
-  ///
-  /// 仕様:
-  /// - 駅に関係なく **選択順** の上位 5 件のみを本文に含める
-  /// - 各店舗は「店名（駅）」「ジャンル / 価格 / ★評価」「Google店舗ページURL」
-  /// - 1 回で送れる上限は 5 件。UI 側でも 6 件目以降は選択できないよう制御する
+  /// 選択されたお店候補（最大 5 件）を LINE で共有する本文。
+  /// 選択 UI 側で 6 件目以降のタップは SnackBar でブロックする。
+  /// 本文側でも `.take(5)` で保険。
   static String buildLineTextForSelections(
     SearchState state,
     List<({String station, ScoredRestaurant scored})> selections,
@@ -178,10 +131,9 @@ class ShareUtils {
     final top = selections.take(5).toList();
 
     final sb = StringBuffer();
-    sb.writeln('Aimachiで探したお店の候補を共有します');
+    sb.writeln('お店の候補です');
     sb.writeln('');
 
-    // 日時
     final date = state.selectedDate;
     final time = state.selectedMeetingTime;
     if (date != null || time != null) {
@@ -199,34 +151,21 @@ class ShareUtils {
       final r = top[i].scored.restaurant;
       sb.writeln('');
       sb.writeln('${i + 1}. ${r.name}（$station駅）');
+      // v1.0.9+4: ★評価は UI/共有テキスト全廃。
       final meta = <String>[r.category, r.priceStr];
-      if (r.hasRating && r.rating! > 0) meta.add('★${r.ratingStr}');
       sb.writeln('  ${meta.join(' / ')}');
-      sb.writeln('  ${shortStoreUrl(r.hotpepperUrl, r.name, r.stationName, lat: r.lat, lng: r.lng)}');
+      sb.writeln(
+          '  ${shortStoreUrl(r.hotpepperUrl, r.name, r.stationName, lat: r.lat, lng: r.lng)}');
     }
 
-    sb.writeln('');
-    // 「DLすれば4件目以降が見れる」は実装上できないので謳わない。
-    // 代わりに「あなたも同じ条件で検索できる」という価値訴求でDL誘導する。
-    sb.writeln('1回で送れるのは5件までです');
-    sb.writeln(lineDownloadCta);
-    sb.write(appStoreUrl);
+    _writeFooter(sb, 'Aimachi で集合場所のまんなかから探したお店です');
     return sb.toString();
   }
 
   /// LINE アプリ起動の共通ヘルパ。
-  ///
-  /// 5 箇所（share_utils 2 + screens 3）に散らばっていた LINE 起動 URL
-  /// 組み立てをこのメソッドに集約する（CLAUDE.md「依存関係を可視化」）。
-  ///
-  /// iOS で https スキームの LINE 共有 URL は Safari の存在で常に
-  /// `canLaunchUrl=true` を返してしまい未インストール検知が効かない。
-  /// `line://msg/text/?<encoded>` を使うことで未インストール時に
-  /// false を返せる。
-  ///
-  /// 戻り値:
-  /// - true  : LINE 起動に成功した
-  /// - false : 送信内容が空、または LINE 未インストール（canLaunchUrl=false）
+  /// iOS で https の LINE 共有 URL は Safari 経由で常に canLaunch=true を
+  /// 返してしまうため、line スキーム（line://msg/text/?...）で未インストール
+  /// 検知を確実に効かせる。
   static Future<bool> launchLineWithText(String text) async {
     if (text.isEmpty) return false;
     final encoded = Uri.encodeComponent(text);
@@ -237,12 +176,6 @@ class ShareUtils {
   }
 
   /// 選択順の候補リストを LINE で共有する（本文の実処理）。
-  ///
-  /// 戻り値:
-  /// - true  : LINE 起動に成功した
-  /// - false : 送信内容が空、または LINE 未インストール（canLaunchUrl=false）
-  ///
-  /// 呼び出し元は false を受けて SnackBar 等で UI 通知する。
   static Future<bool> shareSelectionsToLine(
     SearchState state,
     List<({String station, ScoredRestaurant scored})> selections,
@@ -250,38 +183,15 @@ class ShareUtils {
     return launchLineWithText(buildLineTextForSelections(state, selections));
   }
 
-
-  /// 右上の LINE ボタン用：**候補の集合駅（MeetingPoint）一覧**を共有。
-  ///
-  /// 責務の線引き:
-  /// - 右上ボタン = 候補の**集合駅リスト**（お店は含まない）
-  /// - 下部バー = ユーザーが明示的に選んだ**お店**の共有
-  ///
-  /// 本文構成:
-  /// ```
-  /// Aimachiで集合場所の候補を共有します
-  ///
-  /// 🗓 4/24 19:30
-  ///
-  /// 候補の集合駅
-  ///
-  /// 📍 新宿駅
-  /// ⏱ あや 12分 / ゆう 8分
-  ///
-  /// 📍 渋谷駅
-  /// ⏱ あや 15分 / ゆう 5分
-  ///
-  /// Aimachiでお店を見つけられます👇
-  /// <App Store URL>
-  /// ```
+  /// 集合駅候補（MeetingPoint 一覧）を LINE で共有する本文。
+  /// 駅ごとに 📍 駅名 → ⏱ 参加者の移動時間 → 地図 URL の 3 行。
   static String buildLineTextForMeetingPoints(SearchState state) {
     if (state.results.isEmpty) return '';
 
     final sb = StringBuffer();
-    sb.writeln('みんなで集まれる駅の候補です（Aimachiより）');
+    sb.writeln('集合場所の候補です');
     sb.writeln('');
 
-    // 日時
     final date = state.selectedDate;
     final time = state.selectedMeetingTime;
     if (date != null || time != null) {
@@ -295,10 +205,9 @@ class ShareUtils {
       sb.writeln('');
     }
 
-    sb.writeln('候補の集合駅');
-
-    for (final point in state.results.take(5)) {
-      sb.writeln('');
+    for (var i = 0; i < state.results.length && i < 5; i++) {
+      final point = state.results[i];
+      if (i > 0) sb.writeln('');
       sb.writeln('📍 ${point.stationName}駅');
       if (point.participantTimes.isNotEmpty) {
         final line = point.participantTimes.entries
@@ -306,20 +215,37 @@ class ShareUtils {
             .join(' / ');
         sb.writeln('⏱ $line');
       }
+      sb.writeln('https://maps.google.com/?q=${point.lat},${point.lng}');
     }
 
-    sb.writeln('');
-    sb.writeln('Aimachiでお店を見つけられます👇');
-    sb.write(appStoreUrl);
+    _writeFooter(sb, 'Aimachi で全員の最寄り駅から計算した集合場所です');
     return sb.toString();
   }
 
-  /// 右上の LINE ボタン用：候補の集合駅一覧を LINE に流し込む。
-  ///
-  /// 戻り値:
-  /// - true  : LINE 起動に成功した
-  /// - false : 送信内容が空、または LINE 未インストール（canLaunchUrl=false）
+  /// 集合駅候補の LINE 共有を起動。
   static Future<bool> shareMeetingPointsToLine(SearchState state) async {
     return launchLineWithText(buildLineTextForMeetingPoints(state));
+  }
+
+  /// 友達を Aimachi に招待する LINE 本文。
+  /// マイページの「LINEで紹介する」から呼ぶ。会話っぽい短文。
+  static String buildInviteFriendsText({String? hostName}) {
+    final from = (hostName != null && hostName.trim().isNotEmpty)
+        ? hostName.trim()
+        : null;
+    final sb = StringBuffer();
+    sb.writeln('集合場所、これで決まるよ');
+    sb.writeln('全員の最寄り駅を入れるだけ');
+    if (from != null) {
+      sb.writeln('');
+      sb.writeln('— $from より');
+    }
+    _writeFooter(sb);
+    return sb.toString();
+  }
+
+  /// 友達を Aimachi に招待する LINE を起動。
+  static Future<bool> inviteFriendsViaLine({String? hostName}) async {
+    return launchLineWithText(buildInviteFriendsText(hostName: hostName));
   }
 }

@@ -33,16 +33,7 @@ export default function RestaurantCard({
           <h3 className="font-bold text-ink truncate">{shop.name}</h3>
           <p className="text-xs text-muted mt-1 line-clamp-2">{shop.address}</p>
           <div className="flex items-center flex-wrap gap-x-3 gap-y-1 mt-2">
-            {shop.rating !== null && (
-              <span className="inline-flex items-center text-sm font-semibold text-ink">
-                ★ {shop.rating.toFixed(1)}
-                {shop.reviewCount !== null && (
-                  <span className="ml-1 text-xs text-muted">
-                    ({shop.reviewCount})
-                  </span>
-                )}
-              </span>
-            )}
+            {/* v1.0.9+5: ★評価表示を撤去（API コスト削減・iOS と整合）。 */}
             {shop.budget && (
               <span className="text-xs text-muted">{shop.budget}</span>
             )}

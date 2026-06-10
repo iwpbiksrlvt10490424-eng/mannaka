@@ -160,12 +160,12 @@ class HotpepperService {
     // 評価は Google Places enrichment で別途取得する。
     const double? rating = null;
 
-    // pc.l / pc.m / mobile.l はすべて同一画像の異なるサイズ。最大サイズのみ使用。
-    final pcPhoto = (s['photo'] as Map?)?['pc'] as Map?;
-    final photoL = pcPhoto?['l']?.toString() ?? '';
-    final imageUrls = <String>[
-      if (photoL.isNotEmpty) photoL,
-    ];
+    // UX 方針 (v1.0.9+): Hotpepper の店舗写真は使わない。
+    // 画像トーン・トリミングが Google Places の写真と揃わず、一覧の
+    // ビジュアル統一感が崩れるため。RatingEnrichment で Google 写真が
+    // 取れた店だけ写真表示、それ以外はプレースホルダー画像。
+    // 旧 photoL = pc.l 経路は撤去。imageUrl/imageUrls は空で出す。
+    const imageUrls = <String>[];
 
     // アクセス情報から徒歩時間を解析
     final access = s['access']?.toString() ?? '';
@@ -218,7 +218,7 @@ class HotpepperService {
       lat: shopLat,
       lng: shopLng,
       hotpepperUrl: hotpepperUrl.isNotEmpty ? hotpepperUrl : null,
-      imageUrl: photoL.isNotEmpty ? photoL : null,
+      imageUrl: null,
       imageUrls: imageUrls,
       accessInfo: access,
       stationName: stationName,

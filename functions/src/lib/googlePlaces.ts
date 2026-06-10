@@ -101,9 +101,13 @@ function toShop(raw: GooglePlaceRaw): GooglePlaceShop | null {
     reviewCount:
       typeof raw.userRatingCount === 'number' ? raw.userRatingCount : null,
     priceLevel: priceLevelToInt(raw.priceLevel),
+    // コスト削減: photoRefs を 1 件に制限。クライアントが Place Photos
+    // 経由で実画像を取得するたびに $0.007 課金されるので、
+    // サーバー側で返す枚数自体を絞る。iOS 側と同じ方針。
     photoRefs: (raw.photos ?? [])
       .map((p) => p.name)
-      .filter((n): n is string => typeof n === 'string'),
+      .filter((n): n is string => typeof n === 'string')
+      .slice(0, 1),
   };
 }
 

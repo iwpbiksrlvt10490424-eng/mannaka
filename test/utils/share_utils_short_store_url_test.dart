@@ -1,7 +1,8 @@
 // TDD テスト: ShareUtils.shortStoreUrl の分岐網羅
 //
 // 分岐:
-//  1. hotpepperUrl が埋まっている（trim 後に残る）→ hotpepperUrl をそのまま返す
+//  1. hotpepperUrl が埋まっている かつ 予約 URL ガード許可（Cycle 60 横展開）
+//     → hotpepperUrl をそのまま返す。許可外（http/別ホスト/偽装）は maps へ
 //  2. hotpepperUrl が null → Google Maps 検索 URL にフォールバック
 //  3. hotpepperUrl が 空文字 → Google Maps 検索 URL にフォールバック
 //  4. hotpepperUrl が 空白のみ（" "）→ Google Maps 検索 URL にフォールバック
@@ -61,16 +62,20 @@ void main() {
           reason: 'name と station の間は URL エンコードされた区切りが必要');
     });
 
-    test('Hotpepper の URL が http:// でも触らずそのまま返す（過剰防衛しない）', () {
-      // 設計判断: Hotpepper 側の URL 仕様変更耐性を優先。http→https 書き換えはしない。
-      // QA レビューで議論したとおり、実害より互換性リスクが上回る。
+    test('Hotpepper の URL が http:// のとき maps フォールバックに落とす（Cycle 60 契約更新）', () {
+      // Cycle 60 で旧契約「http でもそのまま返す」を破棄。
+      // 共有経路にも予約 URL ガード（isReservationUrlAllowed）を横展開し、
+      // 起動経路（reserve_url_security_test）と平文拒否を揃える。
+      // http→https 書き換えはせず、許可外として丸ごと maps へ落とす。
       final url = ShareUtils.shortStoreUrl(
         'http://www.hotpepper.jp/strJ000111222/',
         'ガスト',
         '目黒',
       );
-      expect(url, 'http://www.hotpepper.jp/strJ000111222/',
-          reason: '過剰なスキーム書き換えはしない方針');
+      expect(url, isNot(startsWith('http://')),
+          reason: 'http 平文 URL は共有本文に流さない（Cycle 60 で拒否に変更）');
+      expect(url, startsWith('https://maps.google.com/?q='),
+          reason: 'scheme 不許可のため maps 検索フォールバックに落とす');
     });
   });
 }

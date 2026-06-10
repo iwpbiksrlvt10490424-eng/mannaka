@@ -544,7 +544,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         MaterialPageRoute(builder: (_) => const TermsScreen()),
                       ),
                     ),
-                    _InfoItem(label: 'バージョン', value: '1.0.10'),
+                    _InfoItem(label: 'バージョン', value: '1.0.11'),
                   ],
                 ),
 

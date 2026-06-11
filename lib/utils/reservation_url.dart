@@ -4,14 +4,12 @@
 /// scheme と host 許可リストの AND で判定し、フィッシング誘導を閉じる。
 library;
 
+import 'host_allowlist.dart';
+
 /// 予約 URL として開くことを許可するかを返す。
 ///
 /// 許可条件（AND）:
 ///   1. scheme == 'https'
 ///   2. host が `hotpepper.jp` 自体、または `.hotpepper.jp` で終わる
-bool isReservationUrlAllowed(String url) {
-  final uri = Uri.tryParse(url);
-  if (uri == null || uri.scheme != 'https') return false;
-  final host = uri.host.toLowerCase();
-  return host == 'hotpepper.jp' || host.endsWith('.hotpepper.jp');
-}
+bool isReservationUrlAllowed(String url) =>
+    isHttpsHostAllowed(url, const {'hotpepper.jp'});

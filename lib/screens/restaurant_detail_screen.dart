@@ -1564,19 +1564,17 @@ class _GoogleReviewsSectionState extends State<_GoogleReviewsSection> {
   // 飛ばす設計とする。
   static const _initialVisible = 3;
 
-  bool _loading = true;
+  bool _loading = false;
   List<PlaceReview> _reviews = const [];
   bool _attempted = false;
 
-  @override
-  void initState() {
-    super.initState();
-    // 詳細画面に入った時点で自動で取得開始（ユーザーがタップ不要）
-    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
-  }
+  // コスト圧縮①(2026-06-11): 自動取得を廃止し「口コミを見る」タップ時のみ取得。
+  // 詳細画面を開くたびの Places Text Search 課金（キャッシュミス時 約¥5/回）を、
+  // 口コミを読みたい人の分だけに限定する。
 
   Future<void> _load() async {
-    if (_attempted || !mounted) return;
+    if (_attempted || _loading || !mounted) return;
+    setState(() => _loading = true);
     // Places API (New) への HTTP リクエストには iOS バンドル制限なしのキーを使う。
     // googleMapsApiKey は SDK 経由専用で、HTTP 直叩きでは 403 PERMISSION_DENIED になる。
     final apiKey = ApiConfig.placesApiKey;
@@ -1645,7 +1643,20 @@ class _GoogleReviewsSectionState extends State<_GoogleReviewsSection> {
                 ),
             ],
           ),
-          if (_loading)
+          if (!_attempted && !_loading)
+            // 未取得: タップで読み込み（自動課金しない）
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: _load,
+                icon: const Icon(Icons.reviews_outlined, size: 16),
+                label: const Text(
+                  '口コミを見る',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                ),
+              ),
+            )
+          else if (_loading)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 14),
               child: Center(

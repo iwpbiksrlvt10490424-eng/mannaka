@@ -377,6 +377,15 @@ class SearchState {
 }
 
 class SearchNotifier extends Notifier<SearchState> {
+  /// コスト圧縮②(2026-06-11): Hotpepper(無料)を先に取得し、件数がこの閾値未満の
+  /// 場合のみ Google Places(有料)を追加で呼ぶ。人気駅は HP だけで十分賄えるため
+  /// 有料コールを大幅削減する（薄い駅では従来どおり両方表示）。
+  static const _minShopsBeforeGoogle = 10;
+
+  /// コスト圧縮②の判定（テスト用に公開した純関数）
+  static bool shouldFetchGoogle({required bool hpFailed, required int hpCount}) =>
+      hpFailed || hpCount < _minShopsBeforeGoogle;
+
   @override
   SearchState build() {
     Future.microtask(_autoFillHomeStation);
@@ -745,39 +754,43 @@ class SearchNotifier extends Notifier<SearchState> {
           // Hotpepper: 有料掲載店のみ・詳細フィルタ可（個室/飲み放題/予算）
           // Google Places: 全店舗網羅・日本特有フィルタ不可・有料API
           // 両方のお店を同時に見せるための設計。
-          // 監査E-1対応: 片方のAPI失敗でもう片方を殺さない（個別catch）。
-          // 両方失敗かつ0件のときだけエラーとして扱う（「見つかりません」と偽装しない）。
+          // 監査E-1対応: 失敗は個別catchで縮退（両方失敗かつ0件のみエラー扱い）。
+          // コスト圧縮②: HP(無料)を先に取得し、薄い時だけGoogle(有料)を追加。
           var hpFailed = false;
           var gpFailed = false;
-          final hotpepperFuture = HotpepperService.searchNearCentroid(
-            apiKey: ApiConfig.hotpepperApiKey,
-            lat: centroid.$1,
-            lng: centroid.$2,
-            genre: selectedGenre,
-            maxBudget: state.maxBudget,
-            privateRoom: state.showPrivateRoom,
-            freeDrink: state.showFreeDrink,
-            lunch: state.occasion.filterLunch || state.timeSlot == TimeSlot.lunch,
-          ).catchError((Object e) {
+          List<Restaurant> hpList = const [];
+          try {
+            hpList = await HotpepperService.searchNearCentroid(
+              apiKey: ApiConfig.hotpepperApiKey,
+              lat: centroid.$1,
+              lng: centroid.$2,
+              genre: selectedGenre,
+              maxBudget: state.maxBudget,
+              privateRoom: state.showPrivateRoom,
+              freeDrink: state.showFreeDrink,
+              lunch: state.occasion.filterLunch || state.timeSlot == TimeSlot.lunch,
+            );
+          } catch (e) {
             hpFailed = true;
             developer.log('[Search] Hotpepper失敗: $e', name: 'SearchNotifier');
-            return <Restaurant>[];
-          });
-          final googleFuture = GooglePlacesService.searchNearby(
-            apiKey: ApiConfig.placesApiKey,
-            lat: centroid.$1,
-            lng: centroid.$2,
-            category: state.restaurantCategories.length == 1
-                ? state.restaurantCategories.first
-                : null,
-          ).catchError((Object e) {
-            gpFailed = true;
-            developer.log('[Search] GooglePlaces失敗: $e', name: 'SearchNotifier');
-            return <Restaurant>[];
-          });
-          final results2 = await Future.wait([hotpepperFuture, googleFuture]);
-          hotpepperRestaurants =
-              _mergeRestaurants(results2[0], results2[1]);
+          }
+          List<Restaurant> gpList = const [];
+          if (shouldFetchGoogle(hpFailed: hpFailed, hpCount: hpList.length)) {
+            try {
+              gpList = await GooglePlacesService.searchNearby(
+                apiKey: ApiConfig.placesApiKey,
+                lat: centroid.$1,
+                lng: centroid.$2,
+                category: state.restaurantCategories.length == 1
+                    ? state.restaurantCategories.first
+                    : null,
+              );
+            } catch (e) {
+              gpFailed = true;
+              developer.log('[Search] GooglePlaces失敗: $e', name: 'SearchNotifier');
+            }
+          }
+          hotpepperRestaurants = _mergeRestaurants(hpList, gpList);
           if (hotpepperRestaurants.isEmpty && (hpFailed || gpFailed)) {
             // 通信失敗由来の0件 → エラーとして提示（負のキャッシュも作らない）
             state = state.copyWith(
@@ -937,34 +950,40 @@ class SearchNotifier extends Notifier<SearchState> {
       // Hotpepper と Google Places を並列取得してマージ
       var hpFailed = false;
       var gpFailed = false;
-      final hpFuture = HotpepperService.searchNearCentroid(
-        apiKey: ApiConfig.hotpepperApiKey,
-        lat: lat,
-        lng: lng,
-        genre: selectedGenre,
-        maxBudget: state.maxBudget,
-        privateRoom: state.showPrivateRoom,
-        freeDrink: state.showFreeDrink,
-        lunch: state.occasion.filterLunch || state.timeSlot == TimeSlot.lunch,
-      ).catchError((Object e) {
+      List<Restaurant> hpList = const [];
+      try {
+        hpList = await HotpepperService.searchNearCentroid(
+          apiKey: ApiConfig.hotpepperApiKey,
+          lat: lat,
+          lng: lng,
+          genre: selectedGenre,
+          maxBudget: state.maxBudget,
+          privateRoom: state.showPrivateRoom,
+          freeDrink: state.showFreeDrink,
+          lunch: state.occasion.filterLunch || state.timeSlot == TimeSlot.lunch,
+        );
+      } catch (e) {
         hpFailed = true;
         developer.log('[TabFetch] Hotpepper失敗: $e', name: 'SearchNotifier');
-        return <Restaurant>[];
-      });
-      final gpFuture = GooglePlacesService.searchNearby(
-        apiKey: ApiConfig.placesApiKey,
-        lat: lat,
-        lng: lng,
-        category: state.restaurantCategories.length == 1
-            ? state.restaurantCategories.first
-            : null,
-      ).catchError((Object e) {
-        gpFailed = true;
-        developer.log('[TabFetch] GooglePlaces失敗: $e', name: 'SearchNotifier');
-        return <Restaurant>[];
-      });
-      final both = await Future.wait([hpFuture, gpFuture]);
-      final restaurants = _mergeRestaurants(both[0], both[1]);
+      }
+      // コスト圧縮②: HPが薄い時だけGoogleを追加
+      List<Restaurant> gpList = const [];
+      if (shouldFetchGoogle(hpFailed: hpFailed, hpCount: hpList.length)) {
+        try {
+          gpList = await GooglePlacesService.searchNearby(
+            apiKey: ApiConfig.placesApiKey,
+            lat: lat,
+            lng: lng,
+            category: state.restaurantCategories.length == 1
+                ? state.restaurantCategories.first
+                : null,
+          );
+        } catch (e) {
+          gpFailed = true;
+          developer.log('[TabFetch] GooglePlaces失敗: $e', name: 'SearchNotifier');
+        }
+      }
+      final restaurants = _mergeRestaurants(hpList, gpList);
       if (restaurants.isEmpty && (hpFailed || gpFailed)) {
         // 監査E-1/D-1対応: 失敗由来の0件はエラー提示し、負のキャッシュを作らない
         // バグ5対応: 表示状態を取得前にロールバック（前の駅の店を新駅として見せない）

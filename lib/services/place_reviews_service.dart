@@ -4,12 +4,14 @@ import 'dart:developer' as developer;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:http/http.dart' as http;
 
+import '../utils/trusted_photo_url.dart';
+
 /// Google Places の口コミを取得するサービス。
 ///
 /// 詳細画面が開かれた時点で自動取得する on-load 仕様。
 /// 2 段キャッシュ:
 ///   1) セッション内 in-memory（同セッション内の再オープン）
-///   2) Firestore `place_reviews_cache` 7 日 TTL（端末間 / セッション間）
+///   2) Firestore `place_reviews_cache` 30 日 TTL（端末間 / セッション間）
 ///
 /// コスト: Places API (New) searchText の Reviews 含みフィールド = $0.017/req。
 /// Firestore キャッシュで「同じ店を 7 日以内に再閲覧」のケースは API ヒットを
@@ -29,12 +31,12 @@ class PlaceReviewsService {
       'places.reviews.authorAttribution.photoUri,'
       'places.reviews.relativePublishTimeDescription';
 
-  /// Firestore キャッシュコレクション。TTL 7 日。
+  /// Firestore キャッシュコレクション。TTL 30 日。
   /// 口コミ自体は頻繁に追加されないので 7 日でも実用十分。
   /// レビューが伸びる人気店だけ早く期限切れになるが、その場合も最新数件は
   /// 含まれるためユーザー体験は問題ない。
   static const _firestoreCollection = 'place_reviews_cache';
-  static const _firestoreTtlDays = 7;
+  static const _firestoreTtlDays = 30; // コスト圧縮①: 7→30日
 
   /// セッション内 in-memory キャッシュ。
   static final Map<String, List<PlaceReview>> _cache = {};
@@ -231,7 +233,8 @@ class PlaceReview {
     final author = j['authorAttribution'] as Map?;
     final authorName =
         author?['displayName']?.toString() ?? '匿名ユーザー';
-    final authorPhotoUrl = author?['photoUri']?.toString();
+    final photoUri = author?['photoUri']?.toString();
+    final authorPhotoUrl = isTrustedAuthorPhotoUrl(photoUri) ? photoUri : null;
     final relativeTime = j['relativePublishTimeDescription']?.toString();
     return PlaceReview(
       rating: rating,
@@ -244,11 +247,12 @@ class PlaceReview {
 
   /// Firestore キャッシュ用のフラット形式（_fromJson と互換性を保つ必要なし）。
   factory PlaceReview._fromJsonPlain(Map<String, dynamic> j) {
+    final photoUrl = j['authorPhotoUrl']?.toString();
     return PlaceReview(
       rating: (j['rating'] as num?)?.toDouble() ?? 0.0,
       text: j['text']?.toString() ?? '',
       authorName: j['authorName']?.toString() ?? '匿名ユーザー',
-      authorPhotoUrl: j['authorPhotoUrl']?.toString(),
+      authorPhotoUrl: isTrustedAuthorPhotoUrl(photoUrl) ? photoUrl : null,
       relativeTime: j['relativeTime']?.toString(),
     );
   }

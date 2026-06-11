@@ -12,7 +12,6 @@ import '../models/restaurant.dart';
 import '../providers/reserved_restaurants_provider.dart';
 import '../providers/search_provider.dart';
 import '../services/hotpepper_service.dart';
-import '../services/place_reviews_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/photo_ref.dart';
 import '../utils/reservation_url.dart';
@@ -1557,48 +1556,15 @@ class _GoogleReviewsSection extends StatefulWidget {
 }
 
 class _GoogleReviewsSectionState extends State<_GoogleReviewsSection> {
-  // 仕様: Google Places API (New) は 1 リクエストにつき口コミ最大 5 件しか
-  // 返さない（パラメータでの増量は不可）。10 件ずつのページングは API 仕様上
-  // 不可能なため、取得できた全件（最大 5）を初期は 3 件まで折りたたみ表示し、
-  // 「もっと見る」で残りを展開、さらに「Google マップで続きを見る」で外部へ
-  // 飛ばす設計とする。
-  static const _initialVisible = 3;
-
-  bool _loading = false;
-  List<PlaceReview> _reviews = const [];
-  bool _attempted = false;
-
-  // コスト圧縮①(2026-06-11): 自動取得を廃止し「口コミを見る」タップ時のみ取得。
-  // 詳細画面を開くたびの Places Text Search 課金（キャッシュミス時 約¥5/回）を、
-  // 口コミを読みたい人の分だけに限定する。
-
-  Future<void> _load() async {
-    if (_attempted || _loading || !mounted) return;
-    setState(() => _loading = true);
-    // Places API (New) への HTTP リクエストには iOS バンドル制限なしのキーを使う。
-    // googleMapsApiKey は SDK 経由専用で、HTTP 直叩きでは 403 PERMISSION_DENIED になる。
-    final apiKey = ApiConfig.placesApiKey;
-    final r = widget.restaurant;
-    final list = await PlaceReviewsService.fetchReviews(
-      apiKey: apiKey,
-      name: r.name,
-      lat: r.lat!,
-      lng: r.lng!,
-    );
-    if (!mounted) return;
-    setState(() {
-      _reviews = list;
-      _loading = false;
-      _attempted = true;
-    });
-  }
+  // コスト圧縮①最終形(2026-06-11): アプリ内の口コミ取得・表示を全廃し、
+  // Googleマップへの直行リンクのみにする。Places Text Search 課金が構造的にゼロ。
+  // 口コミの実物は件数も多いGoogleマップ上で読むほうがUXとしても十分。
 
   Future<void> _openGoogleMaps() async {
     final r = widget.restaurant;
-    // Google Maps の検索 URL — 口コミタブを含む店舗ページが開く
     final query = Uri.encodeComponent(r.name);
     final uri = Uri.parse(
-        'https://www.google.com/maps/search/?api=1&query=$query&query_place_id=');
+        'https://www.google.com/maps/search/?api=1&query=$query');
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     }
@@ -1606,8 +1572,6 @@ class _GoogleReviewsSectionState extends State<_GoogleReviewsSection> {
 
   @override
   Widget build(BuildContext context) {
-    final total = _reviews.length;
-
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
@@ -1620,214 +1584,40 @@ class _GoogleReviewsSectionState extends State<_GoogleReviewsSection> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            children: [
-              const Icon(Icons.rate_review_outlined,
+            children: const [
+              Icon(Icons.rate_review_outlined,
                   size: 18, color: AppColors.textSecondary),
-              const SizedBox(width: 8),
-              const Text(
-                'Google の口コミ',
+              SizedBox(width: 8),
+              Text(
+                '口コミ',
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w800,
                   color: AppColors.textPrimary,
                 ),
               ),
-              const Spacer(),
-              if (total > 0)
-                Text(
-                  '$total 件',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
             ],
           ),
-          if (!_attempted && !_loading)
-            // 未取得: タップで読み込み（自動課金しない）
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                onPressed: _load,
-                icon: const Icon(Icons.reviews_outlined, size: 16),
-                label: const Text(
-                  '口コミを見る',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-                ),
-              ),
-            )
-          else if (_loading)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 14),
-              child: Center(
-                child: SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-              ),
-            )
-          else if (_reviews.isEmpty) ...[
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Text(
-                '口コミが見つかりませんでした',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-            ),
-            // 見つからなくても Google マップで店舗を探せる導線を用意
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                onPressed: _openGoogleMaps,
-                icon: const Icon(Icons.open_in_new_rounded, size: 16),
-                label: const Text(
-                  'Google マップで口コミを見る',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                style: TextButton.styleFrom(
-                  foregroundColor: const Color(0xFF1A73E8),
-                  padding: EdgeInsets.zero,
-                  minimumSize: const Size(0, 32),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-              ),
-            ),
-          ] else ...[
-            // 上位 3 件のみアプリ内表示。4 件目以降は Google マップへ誘導。
-            // 4-5 件目もアプリ内展開していた旧仕様は撤去（API コール費は
-            // 同じだが、Google レビューは件数も多くより役立つので外部へ
-            // 流す方が UX 的にも合理的）。
-            ..._reviews.take(_initialVisible).map((rev) => _ReviewCard(review: rev)),
-            const SizedBox(height: 8),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                onPressed: _openGoogleMaps,
-                icon: const Icon(Icons.open_in_new_rounded, size: 16),
-                label: const Text(
-                  'Google マップで口コミをもっと見る',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                style: TextButton.styleFrom(
-                  foregroundColor: const Color(0xFF1A73E8),
-                  padding: EdgeInsets.zero,
-                  minimumSize: const Size(0, 32),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-              ),
-            ),
-            const SizedBox(height: 4),
-            // Google 規約: 出典明示
-            Row(
-              children: [
-                Text(
-                  'powered by',
-                  style: TextStyle(
-                    fontSize: 10,
-                    color: AppColors.textTertiary,
-                  ),
-                ),
-                const SizedBox(width: 4),
-                const Text(
-                  'Google',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF1A73E8),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _ReviewCard extends StatelessWidget {
-  const _ReviewCard({required this.review});
-  final PlaceReview review;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              // 投稿者写真（attribution 必須項目）
-              if (review.authorPhotoUrl != null)
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: Image.network(
-                    review.authorPhotoUrl!,
-                    width: 24,
-                    height: 24,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) =>
-                        const Icon(Icons.person, size: 24),
-                  ),
-                )
-              else
-                const Icon(Icons.person_outline,
-                    size: 22, color: AppColors.textSecondary),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  review.authorName,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              const SizedBox(width: 6),
-              const Icon(Icons.star_rounded,
-                  size: 14, color: Color(0xFFF5B301)),
-              const SizedBox(width: 1),
-              Text(
-                review.rating.toStringAsFixed(1),
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              if (review.relativeTime != null) ...[
-                const SizedBox(width: 6),
-                Text(
-                  review.relativeTime!,
-                  style: TextStyle(
-                    fontSize: 10,
-                    color: AppColors.textTertiary,
-                  ),
-                ),
-              ],
-            ],
+          const SizedBox(height: 6),
+          const Text(
+            '最新の口コミは Google マップでご覧いただけます',
+            style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
           ),
-          const SizedBox(height: 4),
-          Text(
-            review.text,
-            maxLines: 5,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 12,
-              color: AppColors.textPrimary,
-              height: 1.5,
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: _openGoogleMaps,
+              icon: const Icon(Icons.open_in_new_rounded, size: 16),
+              label: const Text(
+                'Google マップで口コミを見る',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+              ),
+              style: TextButton.styleFrom(
+                foregroundColor: const Color(0xFF1A73E8),
+                padding: EdgeInsets.zero,
+                minimumSize: const Size(0, 32),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
             ),
           ),
         ],

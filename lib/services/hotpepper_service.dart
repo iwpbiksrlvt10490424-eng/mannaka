@@ -163,12 +163,14 @@ class HotpepperService {
     // 評価は Google Places enrichment で別途取得する。
     const double? rating = null;
 
-    // UX 方針 (v1.0.9+): Hotpepper の店舗写真は使わない。
-    // 画像トーン・トリミングが Google Places の写真と揃わず、一覧の
-    // ビジュアル統一感が崩れるため。RatingEnrichment で Google 写真が
-    // 取れた店だけ写真表示、それ以外はプレースホルダー画像。
-    // 旧 photoL = pc.l 経路は撤去。imageUrl/imageUrls は空で出す。
-    const imageUrls = <String>[];
+    // v1.0.11: Hotpepper の店舗写真を復活。
+    // 旧撤去理由は「Google写真とトーンを揃える」だったが、そのGoogle写真
+    // (RatingEnrichment)自体を廃止済みのため理由が消滅し、全店プレース
+    // ホルダーになっていた。HP写真はCDN直URLでAPI課金ゼロ。
+    final photoL = ((s['photo'] as Map?)?['pc'] as Map?)?['l']?.toString();
+    final imageUrls = <String>[
+      if (photoL != null && photoL.isNotEmpty) photoL,
+    ];
 
     // アクセス情報から徒歩時間を解析
     final access = s['access']?.toString() ?? '';

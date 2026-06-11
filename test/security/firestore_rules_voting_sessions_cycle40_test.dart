@@ -446,15 +446,6 @@ service cloud.firestore {
           && request.resource.data.restaurants is list
           && request.resource.data.cached_at is timestamp;
     }
-    // Google Places 口コミのキャッシュ（公開情報、API コスト節約用）
-    // write は top-level キー形状 + 型を固定する（reviews は list 必須）。
-    match /place_reviews_cache/{document=**} {
-      allow read: if true;
-      allow write: if request.auth != null
-          && request.resource.data.keys().hasOnly(['reviews', 'cached_at'])
-          && request.resource.data.reviews is list
-          && request.resource.data.cached_at is timestamp;
-    }
     // Cloud Functions 専用検索キャッシュ（admin SDK 経由のみアクセス）。
     // 一般クライアントからの直接アクセスは拒否。
     match /search_midpoint_cache_v1/{document=**} {

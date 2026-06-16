@@ -1125,9 +1125,11 @@ class _InfoCard extends StatelessWidget {
           _buildRow(
               Icons.receipt_long_rounded,
               '予算',
-              restaurant.priceLabel.isNotEmpty
-                  ? restaurant.priceLabel
-                  : restaurant.priceStr),
+              // 実額(budget.average)があれば最優先。無ければ従来のレンジ表示。
+              restaurant.budgetDetail ??
+                  (restaurant.priceLabel.isNotEmpty
+                      ? restaurant.priceLabel
+                      : restaurant.priceStr)),
           _buildAccessRow(),
           _buildHoursRow(),
           _buildCloseDayRow(),

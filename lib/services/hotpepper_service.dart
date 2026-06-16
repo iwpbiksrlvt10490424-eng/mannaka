@@ -147,6 +147,9 @@ class HotpepperService {
     final budgetAvg = _budgetCodeToAvg(budgetCode);
     final budgetName =
         (s['budget'] as Map?)?['name']?.toString() ?? '';
+    // 実額文章(例「ランチ2000円/ディナー4000円」)。一部店のみ・空はnull(ダミー値禁止)
+    final budgetAverageRaw = (s['budget'] as Map?)?['average']?.toString() ?? '';
+    final budgetDetail = budgetAverageRaw.isNotEmpty ? budgetAverageRaw : null;
 
     final privateRoom =
         (s['private_room']?.toString() ?? '') == 'あり';
@@ -213,6 +216,7 @@ class HotpepperService {
       reviewCount: 0,
       priceLabel: budgetName,
       priceAvg: budgetAvg,
+      budgetDetail: budgetDetail,
       tags: tags,
       emoji: _genreEmoji(genreCode),
       description: s['catch']?.toString() ?? '',

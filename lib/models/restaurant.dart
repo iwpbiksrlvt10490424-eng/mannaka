@@ -11,6 +11,7 @@ class Restaurant {
     required this.reviewCount,
     required this.priceLabel,
     required this.priceAvg,
+    this.budgetDetail,
     required this.tags,
     required this.emoji,
     required this.description,
@@ -53,6 +54,8 @@ class Restaurant {
   final int reviewCount;
   final String priceLabel;
   final int priceAvg;
+  /// Hotpepper budget.average の実額文章（例「ランチ2000円/ディナー4000円」）。無い店はnull。
+  final String? budgetDetail;
   final List<String> tags;
   final String emoji;
   final String description;
@@ -165,6 +168,7 @@ class Restaurant {
     'reviewCount': reviewCount,
     'priceLabel': priceLabel,
     'priceAvg': priceAvg,
+    'budgetDetail': budgetDetail,
     'tags': tags,
     'emoji': emoji,
     'description': description,
@@ -205,6 +209,7 @@ class Restaurant {
     rating: (j['rating'] as num?)?.toDouble(),
     reviewCount: j['reviewCount'] as int,
     priceLabel: j['priceLabel'] as String,
+    budgetDetail: j['budgetDetail'] as String?,
     priceAvg: j['priceAvg'] as int,
     tags: List<String>.from(j['tags'] as List),
     emoji: j['emoji'] as String,

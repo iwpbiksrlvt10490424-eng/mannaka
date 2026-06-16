@@ -21,11 +21,14 @@ void main() {
       isTrue,
       reason: 'initState で ref.listenManual による監視が登録されているべき',
     );
+    // 新規検索の判定は results の入れ替わりで行う（タブ切替では発火させない）。
+    // 旧実装は isCalculating だったが、タブ切替の店取得でも動き「1位へ戻る」
+    // バグを生んだため results セレクタに変更(2026-06)。
     expect(
-      src.contains("searchProvider.select((s) => s.isCalculating)") ||
-          src.contains('searchProvider.select((s)=>s.isCalculating)'),
+      src.contains('searchProvider.select((s) => s.results)') ||
+          src.contains('searchProvider.select((s)=>s.results)'),
       isTrue,
-      reason: 'isCalculating セレクタで検索状態を購読しているべき',
+      reason: 'results セレクタで新規検索(結果入れ替え)を購読しているべき',
     );
 
     // 2) タップ追跡と「駅ごと」のエントリー id マップがある

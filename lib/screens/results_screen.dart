@@ -106,14 +106,17 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen>
     // 新しい検索が完了したら、タップ追跡をリセット。
     // 検索完了時に「保存」はしない（タップされるまで履歴に何も残さない）。
     // ref.listen を build に書かないルールに従い、initState で listenManual を登録。
-    ref.listenManual<bool>(
-      searchProvider.select((s) => s.isCalculating),
+    // 新規検索(results が入れ替わった時)のみ: タップ追跡リセット＋タブを1位へ。
+    // 旧実装は isCalculating の完了で判定していたが、タブ切替の店取得
+    // (selectMeetingPointAndFetch)でも isCalculating が動くため、駅タブを選ぶ
+    // たびに一度1位(恵比寿)へ戻るバグになっていた。results は新規検索でのみ
+    // 入れ替わり、タブ切替では不変なので identity で判定する。
+    ref.listenManual<List<MeetingPoint>>(
+      searchProvider.select((s) => s.results),
       (prev, next) {
-        if (prev == true && next == false) {
+        if (!identical(prev, next) && next.isNotEmpty) {
           _tappedIds.clear();
           _entryIdByStation.clear();
-          // バグ4対応: 再検索完了時はタブを1位に戻す
-          // （前回検索のタブ位置・駅選択を新結果に持ち越さない）
           if ((_tab?.index ?? 0) != 0) _tab?.index = 0;
         }
       },

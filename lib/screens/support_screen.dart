@@ -44,7 +44,7 @@ class SupportScreen extends StatelessWidget {
     ),
     (
       '自分の出発駅を毎回入力したくない',
-      'マイページでホーム駅を登録しておくと、「探す」画面を開いたときに自動で入力されます。',
+      'マイページで自分の出発駅を登録しておくと、「探す」画面を開いたときに自動で入力されます。',
     ),
     (
       '一人でも使いたい',
@@ -154,7 +154,7 @@ class SupportScreen extends StatelessWidget {
           const SizedBox(height: 32),
           Center(
             child: Text(
-              'バージョン 1.0.8',
+              'バージョン 1.0.11',
               style: TextStyle(fontSize: 12, color: Colors.grey.shade400),
             ),
           ),

@@ -55,9 +55,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       steps: [
         CoachmarkStep(
           targetKey: _selfCardKey,
-          title: '① 自分の駅を入れる',
+          title: '① 出発駅を入れる',
           description:
-              'カードをタップして最寄り駅を選ぶだけ。これが集合場所を計算するスタート地点になります。',
+              'カードをタップして出発駅を選ぶだけ。これが集合場所を計算するスタート地点になります。',
           padding: 4,
         ),
         CoachmarkStep(

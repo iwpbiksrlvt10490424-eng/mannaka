@@ -16,7 +16,6 @@ import '../services/location_service.dart';
 import '../widgets/line_icon.dart';
 import '../widgets/station_search_sheet.dart';
 import 'saved_drafts_screen.dart';
-import 'tutorial_screen.dart';
 import 'support_screen.dart';
 import 'policy_screen.dart';
 import '../utils/share_utils.dart';
@@ -141,7 +140,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // 名前欄: 左に鉛筆アイコンで編集可能を示すシンプル形。
+                        // 名前欄: 上に「あなたの名前」ラベルを常時表示（入力後も何の欄か分かる）
+                        Text('あなたの名前',
+                            style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.textTertiary)),
+                        const SizedBox(height: 2),
                         Row(
                           children: [
                             Icon(Icons.edit_rounded,
@@ -159,7 +164,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                   color: AppColors.textPrimary,
                                 ),
                                 decoration: const InputDecoration(
-                                  hintText: 'ニックネームを入力',
+                                  hintText: '例: ゆうこ',
                                   hintStyle: TextStyle(
                                     fontSize: 17,
                                     color: AppColors.textTertiary,
@@ -191,7 +196,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                     ? '${homeStationData.name}駅'
                                     : homeStationIdx != null
                                         ? '${kStations[homeStationIdx]}駅'
-                                        : 'よく出発する駅を設定',
+                                        : '自分の出発駅を登録（毎回自動入力）',
                                 style: TextStyle(
                                   fontSize: 14,
                                   color: homeStationIdx != null
@@ -238,7 +243,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             child: Row(
                               children: [
                                 Text(
-                                  'よく使う駅を登録しておくと便利です',
+                                  '駅を選ぶときにすぐ選べる候補です（最大3件・自分の出発駅とは別）',
                                   style: TextStyle(
                                     fontSize: 13,
                                     color: Colors.grey.shade500,
@@ -443,13 +448,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       },
                     ),
                     _NavItem(
-                      icon: Icons.help_outline_rounded,
-                      label: 'Aimachi の使い方',
-                      subtitle: '駅を入れて、LINE で送るまで',
+                      icon: Icons.quiz_outlined,
+                      label: '使い方・よくある質問',
+                      subtitle: '操作手順とよくある質問をまとめて確認',
                       color: AppColors.primary,
                       onTap: () {
                         Navigator.of(context).push(MaterialPageRoute(
-                          builder: (_) => const TutorialScreen(),
+                          builder: (_) => const SupportScreen(),
                         ));
                       },
                     ),
@@ -507,15 +512,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                               mode: LaunchMode.externalApplication);
                         }
                       },
-                    ),
-                    _NavItem(
-                      icon: Icons.quiz_outlined,
-                      label: '使い方・よくある質問',
-                      color: const Color(0xFF10B981),
-                      onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (_) => const SupportScreen()),
-                      ),
                     ),
                   ],
                 ),

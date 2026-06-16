@@ -324,7 +324,6 @@ class MidpointService {
     required int stationIndex,
     Set<String>? categories,
     int? maxBudget,
-    bool femaleFriendly = false,
     bool hasPrivateRoom = false,
     TimeSlot timeSlot = TimeSlot.all,
   }) {
@@ -335,9 +334,6 @@ class MidpointService {
     }
     if (maxBudget != null && maxBudget > 0) {
       list = list.where((r) => r.priceAvg <= maxBudget).toList();
-    }
-    if (femaleFriendly) {
-      list = list.where((r) => r.isFemalePopular).toList();
     }
     if (hasPrivateRoom) {
       list = list.where((r) => r.hasPrivateRoom).toList();
@@ -483,7 +479,6 @@ class MidpointService {
     required double centroidLng,
     List<Restaurant>? baseRestaurants,
     Set<String>? categories,
-    bool femaleFriendly = false,
     bool hasPrivateRoom = false,
     bool hasFreeDrink = false,
     bool excludeChains = false,
@@ -521,14 +516,11 @@ class MidpointService {
     }
 
     if (hasPrivateRoom) {
-      restaurants = restaurants
-          .where((r) => r.hasPrivateRoom || isInfoUnknown(r))
-          .toList();
+      // #5修正: 情報不明(Google等)店は除外。個室が確実な店のみ表示(正しい情報だけ出す)
+      restaurants = restaurants.where((r) => r.hasPrivateRoom).toList();
     }
     if (hasFreeDrink) {
-      restaurants = restaurants
-          .where((r) => r.freeDrink || isInfoUnknown(r))
-          .toList();
+      restaurants = restaurants.where((r) => r.freeDrink).toList();
     }
     if (timeSlot == TimeSlot.lunch) {
       restaurants = restaurants
@@ -861,8 +853,7 @@ class MidpointService {
     // おしゃれ: appealScore + atmosphereFit の両方が基準以上（写真だけでは不十分）
     final isOshare = appealScore >= 0.55 &&
         atmosphereFit >= 0.55 &&   // 雰囲気がシーンに合っていること
-        (r.isFemalePopular ||
-            oshareCategories.contains(r.category) ||
+        (oshareCategories.contains(r.category) ||
             occasion == 'デート' ||
             occasion == '女子会');
 
@@ -1027,10 +1018,8 @@ class MidpointService {
     switch (occasion) {
       case 'デート':
         if ({'フレンチ', 'イタリアン', 'バー', 'カフェ'}.contains(r.category)) bonus += 0.25;
-        if (r.isFemalePopular) bonus += 0.10;
       case '女子会':
         if ({'カフェ', 'イタリアン', 'フレンチ', '韓国料理'}.contains(r.category)) bonus += 0.20;
-        if (r.isFemalePopular) bonus += 0.15;
       case '合コン':
         if ({'イタリアン', 'フレンチ', 'カフェ', 'バー'}.contains(r.category)) bonus += 0.20;
       case '誕生日':

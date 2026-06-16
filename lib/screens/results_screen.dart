@@ -673,7 +673,6 @@ class _MeetingPointTabState extends ConsumerState<_MeetingPointTab> {
       // バグ15対応: scoreRestaurants が実際に使う全要素をキーに含める
       state.timeSlot.index,
       state.selectedDate?.millisecondsSinceEpoch ?? 0,
-      state.showFemaleFriendly,
       state.centroidLat ?? 0,
       state.centroidLng ?? 0,
       state.showPrivateRoom,
@@ -697,7 +696,6 @@ class _MeetingPointTabState extends ConsumerState<_MeetingPointTab> {
           // ハードフィルタはユーザーが明示的にトグルしたものだけ。
           // シーン由来の好み（女子会→個室など）は occasion 経由の
           // スコアリング側に任せる。ハード化すると 0 件になりやすい。
-          femaleFriendly: state.showFemaleFriendly,
           hasPrivateRoom: state.showPrivateRoom,
           hasFreeDrink: state.showFreeDrink,
           excludeChains: state.excludeChains,

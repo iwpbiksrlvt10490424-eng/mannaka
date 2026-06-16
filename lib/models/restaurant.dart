@@ -18,7 +18,6 @@ class Restaurant {
     required this.address,
     required this.openHours,
     this.isReservable = true,
-    this.isFemalePopular = false,
     this.hasPrivateRoom = false,
     this.occasionTags = const [],
     this.lat,
@@ -61,7 +60,6 @@ class Restaurant {
   final String address;
   final String openHours;
   final bool isReservable;
-  final bool isFemalePopular;
   final bool hasPrivateRoom;
   final List<String> occasionTags;
   final double? lat;
@@ -174,7 +172,6 @@ class Restaurant {
     'address': address,
     'openHours': openHours,
     'isReservable': isReservable,
-    'isFemalePopular': isFemalePopular,
     'hasPrivateRoom': hasPrivateRoom,
     'occasionTags': occasionTags,
     'lat': lat,
@@ -216,7 +213,6 @@ class Restaurant {
     address: j['address'] as String,
     openHours: j['openHours'] as String,
     isReservable: j['isReservable'] as bool? ?? true,
-    isFemalePopular: j['isFemalePopular'] as bool? ?? false,
     hasPrivateRoom: j['hasPrivateRoom'] as bool? ?? false,
     occasionTags: List<String>.from(j['occasionTags'] as List? ?? []),
     lat: (j['lat'] as num?)?.toDouble(),

@@ -172,9 +172,6 @@ class GooglePlacesService {
       address: p['formattedAddress']?.toString() ?? '',
       openHours: '',
       isReservable: false,
-      isFemalePopular: category == 'カフェ' ||
-          category == 'イタリアン' ||
-          category == 'フレンチ',
       hasPrivateRoom: false,
       lat: lat,
       lng: lng,

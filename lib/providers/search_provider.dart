@@ -108,7 +108,6 @@ class SearchState {
     this.hasCalculated = false,
     this.selectedMeetingPoint,
     this.restaurantCategories = const {},
-    this.showFemaleFriendly = false,
     this.showPrivateRoom = false,
     this.showFreeDrink = false,
     this.excludeChains = false,
@@ -143,7 +142,6 @@ class SearchState {
   final bool hasCalculated;
   final MeetingPoint? selectedMeetingPoint;
   final Set<String> restaurantCategories;
-  final bool showFemaleFriendly;
   final bool showPrivateRoom;
   final bool showFreeDrink;
   /// チェーン店を除外するかどうか
@@ -189,7 +187,6 @@ class SearchState {
   // ハードフィルタ判定はユーザーが明示的にトグルしたものだけを反映。
   // シーン由来の好み（女子会→個室など）は scoreRestaurants 内で
   // occasion ラベル経由のソフトな優遇として扱われる。
-  bool get _effectiveFemale => showFemaleFriendly;
   bool get _effectivePrivate => showPrivateRoom;
   bool get _effectiveFreeDrink => showFreeDrink;
   TimeSlot get _effectiveTimeSlot =>
@@ -226,7 +223,6 @@ class SearchState {
       centroidLng: centroidLng!,
       baseRestaurants: filteredBase.isNotEmpty ? filteredBase : base,
       categories: restaurantCategories,
-      femaleFriendly: _effectiveFemale,
       hasPrivateRoom: _effectivePrivate,
       hasFreeDrink: _effectiveFreeDrink,
       excludeChains: excludeChains,
@@ -271,7 +267,6 @@ class SearchState {
     return MidpointService.getRestaurants(
       stationIndex: selectedMeetingPoint!.stationIndex,
       categories: restaurantCategories,
-      femaleFriendly: _effectiveFemale,
       hasPrivateRoom: _effectivePrivate,
       timeSlot: _effectiveTimeSlot,
       maxBudget: maxBudget,
@@ -285,7 +280,6 @@ class SearchState {
     bool? hasCalculated,
     MeetingPoint? selectedMeetingPoint,
     Set<String>? restaurantCategories,
-    bool? showFemaleFriendly,
     bool? showPrivateRoom,
     bool? showFreeDrink,
     bool? excludeChains,
@@ -324,7 +318,6 @@ class SearchState {
         !clearCentroid &&
         restaurantCategories == null &&
         !clearCategory &&
-        showFemaleFriendly == null &&
         showPrivateRoom == null &&
         showFreeDrink == null &&
         excludeChains == null &&
@@ -347,7 +340,6 @@ class SearchState {
       selectedMeetingPoint:
           clearMeetingPoint ? null : (selectedMeetingPoint ?? this.selectedMeetingPoint),
       restaurantCategories: clearCategory ? const {} : (restaurantCategories ?? this.restaurantCategories),
-      showFemaleFriendly: showFemaleFriendly ?? this.showFemaleFriendly,
       showPrivateRoom: showPrivateRoom ?? this.showPrivateRoom,
       showFreeDrink: showFreeDrink ?? this.showFreeDrink,
       excludeChains: excludeChains ?? this.excludeChains,
@@ -1088,9 +1080,6 @@ class SearchNotifier extends Notifier<SearchState> {
     await calculate();
   }
 
-  void setFemaleFriendly(bool value) {
-    state = state.copyWith(showFemaleFriendly: value);
-  }
 
   void setPrivateRoom(bool value) {
     // 改善5: サーバーサイド絞り込み条件の変更は駅別キャッシュを無効化

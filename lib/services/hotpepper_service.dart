@@ -220,8 +220,6 @@ class HotpepperService {
       address: s['address']?.toString() ?? '',
       openHours: s['open']?.toString() ?? '',
       isReservable: hotpepperUrl.isNotEmpty,
-      isFemalePopular: category == 'カフェ' || category == 'イタリアン' ||
-          category == 'フレンチ' || nonSmoking,
       hasPrivateRoom: privateRoom,
       lat: shopLat,
       lng: shopLng,

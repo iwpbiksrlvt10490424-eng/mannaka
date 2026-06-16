@@ -431,7 +431,6 @@ void main() {
           lat: 35.660,
           lng: 139.700,
           imageUrl: 'https://example.com/photo.jpg',
-          isFemalePopular: true,
           isReservable: false,
         ),
       ];

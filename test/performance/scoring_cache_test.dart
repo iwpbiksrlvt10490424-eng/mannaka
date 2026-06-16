@@ -440,24 +440,24 @@ void main() {
 
   // ─────────────────────────────────────────────────────────────────────────
   // グループ7: フィルタ変更時のスコアリング再計算ガード（GREEN 確認・欠落補完）
-  // showFemaleFriendly / occasion / timeSlot は isScoringUnchanged に含まれるため
+  // showPrivateRoom / occasion / timeSlot は isScoringUnchanged に含まれるため
   // 変更時は scoredRestaurants が必ず再計算される（別オブジェクト）。
   // これらのテストが欠落していたため、回帰防止として追加する。
   // ─────────────────────────────────────────────────────────────────────────
   group('SearchState.scoredRestaurants — フィルタ変更時の再計算ガード', () {
     test(
-      'showFemaleFriendly が false → true になったとき '
+      'showPrivateRoom が false → true になったとき '
       'scoredRestaurants は別オブジェクト（再計算あり）',
       () {
         final state1 = _baseState();
         final scored1 = state1.scoredRestaurants;
 
-        final state2 = state1.copyWith(showFemaleFriendly: true);
+        final state2 = state1.copyWith(showPrivateRoom: true);
 
         expect(
           identical(state2.scoredRestaurants, scored1),
           isFalse,
-          reason: 'showFemaleFriendly はスコアリング入力（femaleFriendlyフィルタに影響）のため再計算すべき',
+          reason: 'showPrivateRoom はスコアリング入力（個室フィルタに影響）のため再計算すべき',
         );
       },
     );

@@ -40,8 +40,7 @@ void main() {
       // 徒歩(\d+)分 のような"約"非対応の正規表現が無いこと
       final hasWalkRegex = src.contains('徒歩');
       if (hasWalkRegex) {
-        final tooNarrow = RegExp(r"徒歩\\\(\\d\+\\\)分|徒歩\(\\d\+\)分").hasMatch(src);
-        // 緩く: 「徒歩約?」を含むこと（約対応済み）を確認
+        // 「徒歩約?」を含むこと（約対応済み）を確認
         expect(src.contains('徒歩約?'), isTrue,
             reason: 'hotpepper: 徒歩時間の正規表現が「約N分」を取りこぼす（徒歩約?(\\d+)分 にする）');
       }

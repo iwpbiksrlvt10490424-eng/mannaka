@@ -183,7 +183,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             ),
                           ],
                         ),
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 12),
+                        // 駅欄にも「あなたの出発駅」ラベルを常時表示（何の項目か明確に）
+                        Text('あなたの出発駅',
+                            style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.textTertiary)),
+                        const SizedBox(height: 2),
                         GestureDetector(
                           onTap: () => _pickHomeStation(context, ref),
                           child: Row(
@@ -196,7 +203,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                     ? '${homeStationData.name}駅'
                                     : homeStationIdx != null
                                         ? '${kStations[homeStationIdx]}駅'
-                                        : '自分の出発駅を登録（毎回自動入力）',
+                                        : 'タップして登録（毎回自動入力されます）',
                                 style: TextStyle(
                                   fontSize: 14,
                                   color: homeStationIdx != null

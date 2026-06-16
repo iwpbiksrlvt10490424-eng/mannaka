@@ -30,7 +30,6 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   /// カード本体（Container）に付けて、外側 Padding の余白までハイライトしないようにする。
   final _selfCardKey = GlobalKey();
   final _addFriendKey = GlobalKey();
-  final _detailsKey = GlobalKey();
   final _ctaKey = GlobalKey();
 
   @override
@@ -67,12 +66,11 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               '一緒に集まる友達もここから追加。最大9人まで。名前と駅を入れるだけでOK。',
           padding: 4,
         ),
-        CoachmarkStep(
-          targetKey: _detailsKey,
+        const CoachmarkStep(
+          targetKey: null,
           title: '③ 詳細条件で絞り込み（任意）',
           description:
-              '日程・予算・シーン・個室ありなど、こだわりがあればここを開いて選べます。スキップしても結果は出ます。',
-          padding: 4,
+              '画面を下にスクロールすると「詳細条件」があります。日程・予算・シーン・個室などで絞り込めます（任意・スキップしても結果は出ます）。',
         ),
         CoachmarkStep(
           targetKey: _ctaKey,
@@ -387,12 +385,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                   const SizedBox(height: 12),
                   // v1.0.9+7: GlobalKey は ExpansionTile に直接付けると
                   // 折りたたみアニメーションの再ビルドで RenderObject が
-                  // 入れ替わり、計測位置がズレるバグがあった。
-                  // 外側を KeyedSubtree で固定して、ハイライトが「詳細条件」
-                  // 行に正しく当たるようにする。
-                  // 強調枠を「詳細条件」見出し行だけに限定するため key は title へ移設。
-                  // 外側は構造維持のための単純ラッパー。
-                  Builder(builder: (context) => Theme(
+                  // 詳細条件は ExpansionTile。チュートリアル③は強調枠が構造的に
+                  // 不安定なため targetKey:null の説明のみに変更（枠は付けない）。
+                  Theme(
                     data: Theme.of(context).copyWith(
                       dividerColor: Colors.transparent,
                     ),
@@ -404,23 +399,20 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                       collapsedBackgroundColor: AppColors.surface,
                       iconColor: AppColors.textSecondary,
                       collapsedIconColor: AppColors.textSecondary,
-                      title: KeyedSubtree(
-                        key: _detailsKey,
-                        child: Row(
-                          children: const [
-                            Icon(Icons.tune_rounded,
-                                size: 18, color: AppColors.textSecondary),
-                            SizedBox(width: 8),
-                            Text(
-                              '詳細条件',
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.textPrimary,
-                              ),
+                      title: Row(
+                        children: const [
+                          Icon(Icons.tune_rounded,
+                              size: 18, color: AppColors.textSecondary),
+                          SizedBox(width: 8),
+                          Text(
+                            '詳細条件',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textPrimary,
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                       children: [
                         // ─── 日程・時間帯 ─────────────────────────────
@@ -481,7 +473,6 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                         const SizedBox(height: 8),
                       ],
                     ),
-                  ),
                   ),
                 ],
               ),

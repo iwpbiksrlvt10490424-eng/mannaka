@@ -1429,6 +1429,9 @@ class _CompactCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final r = scored.restaurant;
     final catBg = AppColors.getCategoryBg(r.category);
+    // 写真は imageUrls 優先（Hotpepper写真はimageUrlsに入りimageUrlはnull）。
+    // 1位カード(_HeroCard)と同じ _collectImageUrls を使い「1位だけ写真」を解消。
+    final thumbUrls = _collectImageUrls(r);
 
     return GestureDetector(
       onTap: onTap,
@@ -1455,9 +1458,9 @@ class _CompactCard extends StatelessWidget {
               child: SizedBox(
                 width: 80,
                 height: 80,
-                child: r.imageUrl != null && r.imageUrl!.isNotEmpty
+                child: thumbUrls.isNotEmpty
                     ? CachedNetworkImage(
-                        imageUrl: r.imageUrl!,
+                        imageUrl: thumbUrls.first,
                         width: 80,
                         height: 80,
                         fit: BoxFit.cover,

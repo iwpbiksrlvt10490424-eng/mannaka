@@ -747,7 +747,7 @@ class _MeetingPointTabState extends ConsumerState<_MeetingPointTab> {
             compareByRatingWithReviewThreshold(a.restaurant, b.restaurant)),
       SortOption.budget => [...list]
         ..sort((a, b) =>
-            a.restaurant.priceAvg.compareTo(b.restaurant.priceAvg)),
+            _priceSortKey(a.restaurant.priceAvg).compareTo(_priceSortKey(b.restaurant.priceAvg))),
     };
   }
 
@@ -1505,7 +1505,9 @@ class _CompactCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    '${r.category}  ·  ${r.priceStr}  ·  徒歩${r.distanceMinutes}分',
+                    r.distanceMinutes > 0
+                        ? '${r.category}  ·  ${r.priceStr}  ·  徒歩${r.distanceMinutes}分'
+                        : '${r.category}  ·  ${r.priceStr}',
                     style: const TextStyle(
                         fontSize: 12, color: AppColors.textSecondary),
                     maxLines: 1,
@@ -1787,7 +1789,7 @@ class _PersonChip extends StatelessWidget {
 class FactBadges {
   static List<Widget> build(Restaurant r) {
     final badges = <Widget>[];
-    if (r.distanceMinutes <= 5) {
+    if (r.distanceMinutes > 0 && r.distanceMinutes <= 5) {
       badges.add(_SmallBadge('駅近', AppColors.success));
     }
     if (r.isReservable && badges.length < 2) {
@@ -2287,3 +2289,5 @@ class _ConditionEditSheetState extends ConsumerState<_ConditionEditSheet> {
     );
   }
 }
+
+int _priceSortKey(int priceAvg) => priceAvg == 0 ? 1 << 30 : priceAvg; // 0(不明)は最後尾へ

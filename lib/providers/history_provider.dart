@@ -175,6 +175,7 @@ class HistoryNotifier extends Notifier<List<HistoryEntry>> {
     MeetingPoint point, {
     List<HistoryRestaurant> restaurants = const [],
   }) async {
+    await _loadFuture; // #7修正: ロード完了前の上書き消失防止(group/visit_logと統一)
     final id = DateTime.now().millisecondsSinceEpoch.toString();
     try {
       final entry = HistoryEntry(
@@ -202,6 +203,7 @@ class HistoryNotifier extends Notifier<List<HistoryEntry>> {
   /// 1 つの履歴エントリーへ束ねるために使う。
   /// 同名の店が既にあれば追記しない（重複防止）。
   Future<void> appendRestaurant(String entryId, HistoryRestaurant r) async {
+    await _loadFuture; // #7修正: ロード完了前の上書き消失防止
     try {
       final idx = state.indexWhere((e) => e.id == entryId);
       if (idx < 0) return;

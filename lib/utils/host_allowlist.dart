@@ -1,6 +1,6 @@
 /// ホスト許可リスト判定の共通ヘルパー（共通処理は 1 箇所のみ）。
 ///
-/// `reservation_url.dart` / `trusted_photo_url.dart` に同型で分散していた
+/// `reservation_url.dart` 等の呼出側に同型で分散しがちな
 /// 「scheme == https かつ host が許可 apex のドット境界配下」判定を集約する。
 /// 判定強化（IDN 正規化等）は本ファイルのみに入れる。
 library;

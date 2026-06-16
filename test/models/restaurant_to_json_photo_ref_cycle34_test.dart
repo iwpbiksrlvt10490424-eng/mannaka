@@ -1,11 +1,12 @@
 // TDD Red フェーズ — Cycle 34: Restaurant.toJson が API キーを Firestore に書き出さない
 //
 // 背景（security_report.md ISSUE-1 / CRITICAL）:
-//   rating_enrichment_service が Google Places の写真 URL（末尾に `&key=$apiKey`）を
-//   Restaurant.imageUrls に格納し、`RestaurantCacheService.set()` 経由で
-//   Firestore `restaurant_cache` コレクションに書き込む。当該コレクションは
+//   Google Places の写真 URL（末尾に `&key=$apiKey`）が Restaurant.imageUrls に
+//   格納されると、`RestaurantCacheService.set()` 経由で Firestore
+//   `restaurant_cache` コレクションに書き込まれる。当該コレクションは
 //   `firestore.rules:38` で `allow read: if true;` のため、未認証で誰でも
-//   API キーを読める漏洩経路が出ている。
+//   API キーを読める漏洩経路になる。本テストは restaurant_cache 経路の
+//   API キー漏洩ガード（toJson での `&key=` 完全排除）として現役で機能する。
 //
 //   Cycle 33 で `lib/utils/photo_ref.dart`（PhotoRef.toRef / toUrl / listToRefs / listToUrls）
 //   は半完成済み。本サイクル(34)で `Restaurant.toJson` / `fromJson` 側に適用する。

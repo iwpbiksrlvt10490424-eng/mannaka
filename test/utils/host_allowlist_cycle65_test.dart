@@ -1,10 +1,10 @@
 // TDD Red フェーズ（Cycle 65: ホスト許可リスト判定ロジックの共通ヘルパー集約）
 //
 // 背景:
-//   `isReservationUrlAllowed`（lib/utils/reservation_url.dart:12-17）と
-//   `isTrustedAuthorPhotoUrl`（lib/utils/trusted_photo_url.dart:16-25）が
+//   `isReservationUrlAllowed`（lib/utils/reservation_url.dart）と
+//   旧 photo URL ガード（口コミ機能全廃 a6d0e84 / Cycle 68 で実装ごと削除済み）に
 //   「Uri.tryParse → scheme == 'https' 検査 → host 小文字化 →
-//     apex 完全一致 or ドット境界 endsWith」の完全同型コピペ。
+//     apex 完全一致 or ドット境界 endsWith」の完全同型コピペが分散していた。
 //   Cycle 64 Critic WARNING-1 指摘・CLAUDE.md 必須ルール「共通処理は 1 箇所のみ」
 //   に抵触。放置すると判定強化（IDN 正規化等）が片側にしか入らない修正漏れの温床。
 //
@@ -20,9 +20,9 @@
 //        apex 自体、または '.{apex}' で終わる（ドット境界サブドメイン）
 //   前提: allowedApexHosts は小文字 apex ドメインのみ（呼出側は const リテラル）。
 //
-//   既存 2 関数は本ヘルパーへの委譲に置換する。
-//   **挙動変更ゼロ厳守**: 両関数のシグネチャ・定義ファイル・真理値表は完全不変。
-//   cycle57/cycle64 の既存テスト（計約 40 件）は無修正のまま Green を維持すること。
+//   既存関数は本ヘルパーへの委譲に置換する。
+//   **挙動変更ゼロ厳守**: シグネチャ・定義ファイル・真理値表は完全不変。
+//   cycle57 の既存テストは無修正のまま Green を維持すること。
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mannaka/utils/host_allowlist.dart';
@@ -67,8 +67,8 @@ void main() {
         isHttpsHostAllowed(
             'https://x.bar.test/p', {'foo.test', 'bar.test'}),
         isTrue,
-        reason: 'trusted_photo_url（googleusercontent.com + ggpht.com の'
-            ' 2 apex）への委譲に必須。',
+        reason: '複数 apex（googleusercontent.com + ggpht.com 等）の'
+            '許可リストを真理値表どおり判定できること。',
       );
     });
   });
@@ -76,7 +76,7 @@ void main() {
   group('isHttpsHostAllowed() — null・不正入力ガード', () {
     test('null のとき 拒否される', () {
       expect(isHttpsHostAllowed(null, {'example.jp'}), isFalse,
-          reason: 'trusted_photo_url の null 入力（photoUri 欠落）と同真理値表。');
+          reason: 'null 入力（URL 欠落）はフェイルクローズで拒否する。');
     });
 
     test('空文字のとき 拒否される', () {
@@ -162,7 +162,7 @@ void main() {
     });
   });
 
-  group('isHttpsHostAllowed() — 既存 2 関数の真理値表との同値性（委譲の安全網）', () {
+  group('isHttpsHostAllowed() — 委譲元の真理値表との同値性（委譲の安全網）', () {
     test('hotpepper.jp セットで www.hotpepper.jp のとき 許可される', () {
       expect(
         isHttpsHostAllowed(
@@ -178,8 +178,8 @@ void main() {
         isHttpsHostAllowed('https://lh3.googleusercontent.com/a-/ACg8ocK=s128',
             {'googleusercontent.com', 'ggpht.com'}),
         isTrue,
-        reason: 'ACCEPT 回帰: isTrustedAuthorPhotoUrl の正規 photoUri が'
-            '委譲後も通ること。',
+        reason: 'ACCEPT 回帰: Google 配信ドメインの正規 photoUri 形式 URL が'
+            '通ること（複数 apex セットの真理値表維持）。',
       );
     });
 

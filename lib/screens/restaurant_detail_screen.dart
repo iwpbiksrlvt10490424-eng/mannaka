@@ -520,25 +520,21 @@ class _PhotoCarouselState extends State<_PhotoCarousel> {
   }
 }
 
+// #2修正: 一覧の _imageFallback と統一。"NO IMAGE" テキストを出さず、
+// 柔らかいグラデ＋料理アイコンで欠落を自然に示す（detailだけ古い実装が残っていた一括修正漏れ）。
 Widget _heroFallback(Restaurant r) => Container(
-      decoration: const BoxDecoration(color: Color(0xFFEEEEEE)),
-      child: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.no_photography_outlined, size: 40, color: Colors.grey.shade400),
-            const SizedBox(height: 8),
-            Text(
-              'NO IMAGE',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: Colors.grey.shade500,
-                letterSpacing: 1,
-              ),
-            ),
-          ],
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFEFEFEF), Color(0xFFF7F7F7)],
         ),
+      ),
+      alignment: Alignment.center,
+      child: Icon(
+        Icons.restaurant_rounded,
+        size: 48,
+        color: Colors.black.withValues(alpha: 0.15),
       ),
     );
 
@@ -663,8 +659,11 @@ class _LineShareSheet extends StatelessWidget {
 
   Future<void> _shareLine(BuildContext context) async {
     final r = restaurant;
-    final station =
-        r.lat != null && r.lng != null ? _nearestStationName(r.lat!, r.lng!) : '';
+    // #3修正: 集合駅(r.stationName=徒歩時間と対の駅)を優先。空のみ幾何最寄にフォールバック。
+    // 旧実装は別駅の幾何最寄を使い、駅名と徒歩分数が別の駅を指していた。
+    final station = r.stationName.isNotEmpty
+        ? r.stationName
+        : (r.lat != null && r.lng != null ? _nearestStationName(r.lat!, r.lng!) : '');
 
     // 「Aimachiで予約しました」+ 集合日時 + チーム + 地図リンクを 1 本のテキストに。
     // 送信者の生 GPS は含めない（プライバシー）— 店舗座標のみ。
@@ -695,8 +694,10 @@ class _LineShareSheet extends StatelessWidget {
 
   void _saveOnly(BuildContext context) {
     final r = restaurant;
-    final station =
-        r.lat != null && r.lng != null ? _nearestStationName(r.lat!, r.lng!) : '';
+    // #3修正: 集合駅を優先（共有と同じ基準で保存）
+    final station = r.stationName.isNotEmpty
+        ? r.stationName
+        : (r.lat != null && r.lng != null ? _nearestStationName(r.lat!, r.lng!) : '');
     onShared?.call(_buildEntry(r, station));
     Navigator.pop(context);
   }

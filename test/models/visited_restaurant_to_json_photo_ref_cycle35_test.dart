@@ -1,12 +1,11 @@
 // TDD Red フェーズ — Cycle 35: VisitedRestaurant.toJson が API キーを Firestore に書き出さない
 //
 // 背景（Critic CRITICAL ISSUE-A）:
-//   `rating_enrichment_service.dart:141-142` が rating null のレストランに対し
-//   Hotpepper の単一 `imageUrl` が無いとき Google Places の `&key=...` 付き URL を
-//   Restaurant.imageUrl にフォールバック書き戻しする。
-//   ユーザーが「行ったお店」に登録すると `VisitedRestaurant.toJson()` が
-//   その `imageUrl` を素通しし、`users/{uid}/visited_restaurants/...` 配下に
-//   API キー入りの URL が永続化される。
+//   Restaurant.imageUrl に Google Places の `&key=...` 付き URL が入る経路が
+//   あると、ユーザーが「行ったお店」に登録したとき `VisitedRestaurant.toJson()`
+//   がその `imageUrl` を素通しし、`users/{uid}/visited_restaurants/...` 配下に
+//   API キー入りの URL が永続化される。本テストは VisitedRestaurant 経路の
+//   API キー漏洩ガード（toJson での `&key=` 完全排除）として現役で機能する。
 //
 //   Cycle 34 で `Restaurant.toJson` 側は `PhotoRef.toRef` 経由に修正済みだが、
 //   `VisitedRestaurant.toJson` は素通しのまま残っている（同パターン全箇所一括修正

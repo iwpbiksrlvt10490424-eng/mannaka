@@ -172,12 +172,12 @@ class HotpepperService {
       if (photoL != null && photoL.isNotEmpty) photoL,
     ];
 
-    // アクセス情報から徒歩時間を解析
+    // アクセス情報から徒歩時間を解析。「徒歩約N分」の"約"も拾う。
+    // 解析不能時は 0(=不明)。固定値5分のダミーを出さない（ダミー値禁止）。
     final access = s['access']?.toString() ?? '';
-    final distMatch = RegExp(r'徒歩(\d+)分').firstMatch(access);
-    final distanceMinutes = distMatch != null
-        ? int.tryParse(distMatch.group(1) ?? '') ?? 5
-        : 5;
+    final distMatch = RegExp(r'徒歩約?(\d+)分').firstMatch(access);
+    final distanceMinutes =
+        distMatch != null ? (int.tryParse(distMatch.group(1) ?? '') ?? 0) : 0;
 
     // 新フィールド
     final stationName = s['station_name']?.toString() ?? '';

@@ -261,7 +261,7 @@ class SearchState {
             compareByRatingWithReviewThreshold(a.restaurant, b.restaurant)),
       SortOption.budget => [...base]
         ..sort((a, b) =>
-            a.restaurant.priceAvg.compareTo(b.restaurant.priceAvg)),
+            _priceSortKey(a.restaurant.priceAvg).compareTo(_priceSortKey(b.restaurant.priceAvg))),
     };
   }
 
@@ -1240,3 +1240,5 @@ List<Restaurant> _mergeRestaurants(
 }
 
 final searchProvider = NotifierProvider<SearchNotifier, SearchState>(SearchNotifier.new);
+
+int _priceSortKey(int priceAvg) => priceAvg == 0 ? 1 << 30 : priceAvg; // 0(不明)は最後尾へ

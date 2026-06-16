@@ -18,7 +18,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
       body: const SingleChildScrollView(
         padding: EdgeInsets.all(20),
         child: _PolicyContent(
-          header: 'Aimachi プライバシーポリシー\n制定日：2024年4月1日\n最終改定日：2026年5月29日',
+          header: 'Aimachi プライバシーポリシー\n制定日：2024年4月1日\n最終改定日：2026年6月12日',
           sections: [
             _PolicySection(
               title: '第1条（個人情報の定義）',
@@ -75,9 +75,8 @@ class PrivacyPolicyScreen extends StatelessWidget {
               content:
                   '当アプリは以下の外部サービスを利用しており、それぞれのサービスに対して必要な情報が送信される場合があります。\n\n'
                   '【Google LLC（Google Places API）】\n'
-                  '提供情報：集合地点の駅座標・検索カテゴリ、'
-                  'および店舗の詳細画面で口コミを取得する際の店舗名・位置情報。\n'
-                  '利用目的：周辺のお店情報・Google 口コミの取得\n'
+                  '提供情報：集合地点の駅座標・検索カテゴリ\n'
+                  '利用目的：周辺のお店情報の取得\n'
                   'プライバシーポリシー：https://policies.google.com/privacy\n\n'
                   '【株式会社リクルート（Hotpepper グルメAPI）】\n'
                   '提供情報：検索時の緯度・経度（最寄り駅に変換済み）、検索条件\n'
@@ -121,7 +120,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
                   '・検索履歴・飲食記録：履歴画面から削除が可能です\n'
                   '・お気に入り駅：マイページ > お気に入りの駅から削除が可能です\n'
                   '・全データ削除：アプリをアンインストールすることで端末内の全データが削除されます\n\n'
-                  '上記以外の開示・訂正等のご要望は、第7条に記載のお問い合わせ窓口までご連絡ください。当アプリは法令の定める期間内に対応します。',
+                  '上記以外の開示・訂正等のご要望は、第8条に記載のお問い合わせ窓口までご連絡ください。当アプリは法令の定める期間内に対応します。',
             ),
             _PolicySection(
               title: '第6条（未成年者の個人情報）',

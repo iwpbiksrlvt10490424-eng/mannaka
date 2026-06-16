@@ -123,7 +123,7 @@ class GooglePlacesService {
       _ => '',
     };
 
-    final rating = (p['rating'] as num?)?.toDouble() ?? 0.0;
+    final double? rating = (p['rating'] as num?)?.toDouble(); // #D-3: 0.0埋め禁止(ダミー値)。不明はnull
     final reviewCount = (p['userRatingCount'] as num?)?.toInt() ?? 0;
     final types = (p['types'] as List?)?.cast<String>() ?? [];
     // ユーザーが指定したカテゴリ（例: 居酒屋）があればそれを優先する。
@@ -168,7 +168,7 @@ class GooglePlacesService {
       tags: const [],
       emoji: emoji,
       description: '',
-      distanceMinutes: 5,
+      distanceMinutes: 0, // Google経路は徒歩時間情報なし=0(不明)。固定5分のダミーをやめる
       address: p['formattedAddress']?.toString() ?? '',
       openHours: '',
       isReservable: false,

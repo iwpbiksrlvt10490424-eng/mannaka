@@ -3,10 +3,12 @@
 // 受け入れ条件:
 //   (1) 共通ヘルパー `isHttpsHostAllowed` の定義は
 //       lib/utils/host_allowlist.dart の 1 箇所のみ。
-//   (2) reservation_url.dart / trusted_photo_url.dart は自前の host サフィックス
-//       判定を捨て、共通ヘルパーへの委譲に置換する
-//       （公開シグネチャ `isReservationUrlAllowed` / `isTrustedAuthorPhotoUrl` は
-//       不変 — cycle57/cycle64 構造ガードが引き続き機械検査する）。
+//   (2) reservation_url.dart は自前の host サフィックス判定を捨て、
+//       共通ヘルパーへの委譲に置換する
+//       （公開シグネチャ `isReservationUrlAllowed` は不変 —
+//       cycle57 構造ガードが引き続き機械検査する）。
+//       ※ 旧 photo URL ガードの委譲検査は、口コミ機能全廃（a6d0e84 /
+//       Cycle 68）で対象実装ごと削除済み。
 //   (3) lib/ 全域で host サフィックス判定（`host.endsWith(`）が
 //       host_allowlist.dart 以外に存在しない — 3 つ目のコピペ増殖を遮断する。
 //
@@ -15,8 +17,7 @@
 // ソース構造ガード。
 //
 // 非接触厳守: firestore.rules / functions/（TS 版 reservationUrl.ts は別言語
-// 並行実装のため対象外）/ restaurant_detail_screen.dart /
-// place_reviews_service.dart は本 Cycle のスコープ外。
+// 並行実装のため対象外）/ restaurant_detail_screen.dart は本 Cycle のスコープ外。
 
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
@@ -54,21 +55,6 @@ void main() {
         isTrue,
         reason: 'isReservationUrlAllowed は自前判定を捨てて委譲すること。'
             'シグネチャと真理値表は不変（cycle57/60 既存テストは無修正 Green）。',
-      );
-    });
-
-    test('trusted_photo_url.dart が共通ヘルパーへ委譲している', () {
-      final src = File('lib/utils/trusted_photo_url.dart').readAsStringSync();
-      expect(
-        src.contains('host_allowlist.dart'),
-        isTrue,
-        reason: '共通ヘルパーを import すること（相対 / package 形式は問わない）。',
-      );
-      expect(
-        src.contains('isHttpsHostAllowed'),
-        isTrue,
-        reason: 'isTrustedAuthorPhotoUrl は自前判定を捨てて委譲すること。'
-            'シグネチャと真理値表は不変（cycle64 既存テストは無修正 Green）。',
       );
     });
 

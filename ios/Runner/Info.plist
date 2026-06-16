@@ -63,10 +63,6 @@
 	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>プロフィール画像を撮影するためにカメラへのアクセスが必要です</string>
-	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>集合場所を計算するために現在地を使用します。</string>
-	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>集合場所を計算するために現在地を使用します。</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>プロフィール画像を設定するために写真へのアクセスが必要です</string>
 	<key>UIApplicationSupportsIndirectInputEvents</key>

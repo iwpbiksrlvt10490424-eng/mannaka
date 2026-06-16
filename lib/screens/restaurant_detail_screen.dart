@@ -855,11 +855,6 @@ class _LineShareSheet extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: 6),
-          Text(
-            '※ あなたの現在地は共有されません',
-            style: TextStyle(fontSize: 11, color: Colors.grey.shade400),
-          ),
           const SizedBox(height: 16),
           SizedBox(
             width: double.infinity,

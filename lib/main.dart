@@ -9,7 +9,6 @@ import 'firebase_options.dart';
 import 'app.dart';
 import 'providers/auth_provider.dart';
 import 'models/restaurant.dart';
-import 'screens/location_share_screen.dart';
 import 'screens/restaurant_detail_screen.dart';
 import 'screens/voting_screen.dart';
 
@@ -53,19 +52,7 @@ void main() async {
   // Deep link handler
   final appLinks = AppLinks();
   appLinks.uriLinkStream.listen((uri) {
-    if (uri.scheme == 'mannaka' && uri.host == 'location') {
-      final sessionId = uri.queryParameters['session'];
-      if (sessionId != null && _sessionIdPattern.hasMatch(sessionId)) {
-        navigatorKey.currentState?.push(MaterialPageRoute(
-          builder: (_) => LocationShareScreen(sessionId: sessionId),
-        ));
-      } else {
-        developer.log(
-          'Deep link: 不正な sessionId を無視: $sessionId',
-          name: 'main',
-        );
-      }
-    } else if (uri.scheme == 'mannaka' && uri.host == 'vote') {
+    if (uri.scheme == 'mannaka' && uri.host == 'vote') {
       final sessionId = uri.queryParameters['session'];
       final rawVoterName = uri.queryParameters['voter'] ?? 'ゲスト';
       if (sessionId != null && _sessionIdPattern.hasMatch(sessionId)) {

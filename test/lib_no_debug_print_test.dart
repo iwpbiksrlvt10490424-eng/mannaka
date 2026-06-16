@@ -41,7 +41,6 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 const _libDir = 'lib';
-const _locationShareFile = 'lib/screens/location_share_screen.dart';
 
 /// `lib/` 配下のすべての `.dart` ファイルを再帰的に列挙する。
 List<File> _allLibDartFiles() {
@@ -87,13 +86,6 @@ String _readSource(String path) {
   return file.readAsStringSync();
 }
 
-List<String> _readLines(String path) {
-  final file = File(path);
-  if (!file.existsSync()) {
-    fail('$path が存在しません。');
-  }
-  return file.readAsLinesSync();
-}
 
 void main() {
   // ══════════════════════════════════════════════════════════════
@@ -184,133 +176,6 @@ void main() {
   // ══════════════════════════════════════════════════════════════
   // [2] location_share_screen.dart の catch (_) で診断ログが保全される
   // ══════════════════════════════════════════════════════════════
-
-  group('location_share_screen — catch ブロックでの例外診断ログ保全', () {
-    test('_loadSession の catch ブロックで developer.log が呼ばれているとき例外握りつぶしが発生しない', () {
-      final lines = _readLines(_locationShareFile);
-
-      // `_loadSession` メソッド内の `catch` 節を検出
-      int methodStart = -1;
-      for (int i = 0; i < lines.length; i++) {
-        if (RegExp(r'Future<void>\s+_loadSession\(\)').hasMatch(lines[i])) {
-          methodStart = i;
-          break;
-        }
-      }
-      expect(methodStart, greaterThanOrEqualTo(0),
-          reason: '_loadSession() が見つかりません。');
-
-      // メソッド末尾を波括弧深度で探す
-      int depth = 0;
-      int methodEnd = -1;
-      bool started = false;
-      for (int i = methodStart; i < lines.length; i++) {
-        for (final ch in lines[i].split('')) {
-          if (ch == '{') {
-            depth++;
-            started = true;
-          } else if (ch == '}') {
-            depth--;
-            if (started && depth == 0) {
-              methodEnd = i;
-              break;
-            }
-          }
-        }
-        if (methodEnd >= 0) break;
-      }
-      expect(methodEnd, greaterThanOrEqualTo(0),
-          reason: '_loadSession() の末尾を特定できません。');
-
-      final body = lines.sublist(methodStart, methodEnd + 1).join('\n');
-
-      // catch 節が `catch (e` の形式で例外オブジェクトを捕捉していること
-      expect(
-        RegExp(r'catch\s*\(\s*e\b').hasMatch(body),
-        isTrue,
-        reason: '_loadSession の catch 節が `catch (_)` のままで例外が握りつぶされています。\n'
-            '`catch (e, st)` または `catch (e)` に書き換え、\n'
-            'developer.log(..., error: e, stackTrace: st) で診断情報を記録してください。',
-      );
-
-      // catch 節内（または直後の body）で developer.log が呼ばれていること
-      expect(
-        body.contains('developer.log('),
-        isTrue,
-        reason: '_loadSession 内で developer.log(...) の呼び出しが見つかりません。\n'
-            'catch 節で握りつぶした例外は developer.log で診断記録に残すこと。',
-      );
-    });
-
-    test('_submit の catch ブロックで developer.log が呼ばれているとき例外握りつぶしが発生しない', () {
-      final lines = _readLines(_locationShareFile);
-
-      int methodStart = -1;
-      for (int i = 0; i < lines.length; i++) {
-        if (RegExp(r'Future<void>\s+_submit\(\)').hasMatch(lines[i])) {
-          methodStart = i;
-          break;
-        }
-      }
-      expect(methodStart, greaterThanOrEqualTo(0),
-          reason: '_submit() が見つかりません。');
-
-      int depth = 0;
-      int methodEnd = -1;
-      bool started = false;
-      for (int i = methodStart; i < lines.length; i++) {
-        for (final ch in lines[i].split('')) {
-          if (ch == '{') {
-            depth++;
-            started = true;
-          } else if (ch == '}') {
-            depth--;
-            if (started && depth == 0) {
-              methodEnd = i;
-              break;
-            }
-          }
-        }
-        if (methodEnd >= 0) break;
-      }
-      expect(methodEnd, greaterThanOrEqualTo(0),
-          reason: '_submit() の末尾を特定できません。');
-
-      final body = lines.sublist(methodStart, methodEnd + 1).join('\n');
-
-      expect(
-        RegExp(r'catch\s*\(\s*e\b').hasMatch(body),
-        isTrue,
-        reason: '_submit の catch 節が `catch (_)` のままで例外が握りつぶされています。\n'
-            '`catch (e, st)` または `catch (e)` に書き換えること。',
-      );
-
-      expect(
-        body.contains('developer.log('),
-        isTrue,
-        reason: '_submit 内で developer.log(...) の呼び出しが見つかりません。\n'
-            'GPS 取得 / Firestore 送信で起きた例外を診断ログに残してください。',
-      );
-    });
-
-    test('location_share_screen.dart が dart:developer を import しているとき log 呼び出しが有効になる', () {
-      final src = _readSource(_locationShareFile);
-      expect(
-        RegExp(r'''import\s+['"]dart:developer['"]''').hasMatch(src),
-        isTrue,
-        reason: "`import 'dart:developer' as developer;` を追加してください。\n"
-            '（名前衝突回避のためプレフィックス付き import を推奨）',
-      );
-    });
-  });
-
-  // ══════════════════════════════════════════════════════════════
-  // [3] 既存エラーログ情報の保全（回帰防止）
-  // ══════════════════════════════════════════════════════════════
-  //
-  // debugPrint → developer.log の機械的置換で
-  // ログメッセージ本文が消失していないことを確認する。
-  // 代表的な「runtimeType を含む要点文言」をスポットチェックする。
 
   group('lib/ 全域 — debugPrint 置換後もログメッセージ本文が保持される', () {
     test('analytics_service の runtimeType 診断メッセージが保持されているとき解析ログが失われない', () {

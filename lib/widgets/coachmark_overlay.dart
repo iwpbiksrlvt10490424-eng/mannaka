@@ -58,6 +58,21 @@ class _CoachmarkView extends StatefulWidget {
 class _CoachmarkViewState extends State<_CoachmarkView> {
   int _index = 0;
   Rect? _currentRect;
+  // 説明カードの実測高さ。固定推定だと長文ステップで枠と噛み合わないため実測する。
+  // AnimatedSwitcherは切替中に新旧カードを同時保持するためkeyはステップ別にする
+  // （単一GlobalKeyだとDuplicate GlobalKeyで落ちる）。
+  final Map<int, GlobalKey> _cardKeys = {};
+  double _cardHeight = 200;
+
+  GlobalKey _cardKeyFor(int i) => _cardKeys.putIfAbsent(i, () => GlobalKey());
+
+  void _measureCard() {
+    final ctx = _cardKeys[_index]?.currentContext;
+    final h = (ctx?.findRenderObject() as RenderBox?)?.size.height;
+    if (h != null && (h - _cardHeight).abs() > 1) {
+      setState(() => _cardHeight = h);
+    }
+  }
 
   @override
   void initState() {
@@ -137,14 +152,14 @@ class _CoachmarkViewState extends State<_CoachmarkView> {
 
   @override
   Widget build(BuildContext context) {
+    WidgetsBinding.instance.addPostFrameCallback((_) => _measureCard());
     final mq = MediaQuery.of(context);
     final step = widget.steps[_index];
     final isLast = _index == widget.steps.length - 1;
     final rect = _currentRect;
 
-    // 説明カードの推定高さ（タイトル + 本文 + ボタン）。
-    // 正確に測れないので保守側に大きめで見積もる。
-    const estimatedCardHeight = 200.0;
+    // 説明カードの高さは実測値(_cardHeight)を使う（固定推定だと長文でズレる）。
+    final estimatedCardHeight = _cardHeight;
     final safeTop = mq.padding.top + 16;
     final safeBottom = mq.padding.bottom + 16;
 
@@ -275,6 +290,7 @@ class _CoachmarkViewState extends State<_CoachmarkView> {
               ),
               child: _DescriptionCard(
                 key: ValueKey(_index),
+                measureKey: _cardKeyFor(_index),
                 title: step.title,
                 description: step.description,
                 isLast: isLast,
@@ -291,11 +307,13 @@ class _CoachmarkViewState extends State<_CoachmarkView> {
 class _DescriptionCard extends StatelessWidget {
   const _DescriptionCard({
     super.key,
+    this.measureKey,
     required this.title,
     required this.description,
     required this.isLast,
     required this.onNext,
   });
+  final GlobalKey? measureKey;
   final String title;
   final String description;
   final bool isLast;
@@ -306,6 +324,7 @@ class _DescriptionCard extends StatelessWidget {
     return Material(
       color: Colors.transparent,
       child: Container(
+        key: measureKey,
         padding: const EdgeInsets.fromLTRB(18, 16, 18, 12),
         decoration: BoxDecoration(
           color: Colors.white,

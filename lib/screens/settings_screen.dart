@@ -191,34 +191,48 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                 fontWeight: FontWeight.w700,
                                 color: AppColors.textTertiary)),
                         const SizedBox(height: 2),
-                        GestureDetector(
+                        // 「よく使う駅」と同じ見た目に統一（円アイコン＋駅名＋chevron）
+                        InkWell(
                           onTap: () => _pickHomeStation(context, ref),
-                          child: Row(
-                            children: [
-                              const Icon(Icons.train_rounded,
-                                  size: 16, color: AppColors.primary),
-                              const SizedBox(width: 6),
-                              Text(
-                                homeStationData != null
-                                    ? '${homeStationData.name}駅'
-                                    : homeStationIdx != null
-                                        ? '${kStations[homeStationIdx]}駅'
-                                        : 'タップして登録（毎回自動入力されます）',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  color: homeStationIdx != null
-                                      ? AppColors.textSecondary
-                                      : AppColors.primary,
-                                  fontWeight: homeStationIdx != null
-                                      ? FontWeight.w500
-                                      : FontWeight.w700,
-                                  decoration: TextDecoration.underline,
-                                  decorationColor: homeStationIdx != null
-                                      ? AppColors.textSecondary
-                                      : AppColors.primary,
+                          borderRadius: BorderRadius.circular(10),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 4),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 34,
+                                  height: 34,
+                                  decoration: const BoxDecoration(
+                                    color: AppColors.primaryLight,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: const Icon(Icons.train_rounded,
+                                      size: 18, color: AppColors.primary),
                                 ),
-                              ),
-                            ],
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Text(
+                                    homeStationData != null
+                                        ? '${homeStationData.name}駅'
+                                        : homeStationIdx != null
+                                            ? '${kStations[homeStationIdx]}駅'
+                                            : 'タップして登録（毎回自動入力されます）',
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      color: homeStationIdx != null
+                                          ? AppColors.textPrimary
+                                          : AppColors.primary,
+                                      fontWeight: homeStationIdx != null
+                                          ? FontWeight.w500
+                                          : FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                                Icon(Icons.chevron_right_rounded,
+                                    size: 20, color: Colors.grey.shade400),
+                              ],
+                            ),
                           ),
                         ),
                       ],

@@ -61,16 +61,6 @@ class _RestaurantDetailScreenState extends ConsumerState<RestaurantDetailScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _fetchFoursquarePhotos();
-  }
-
-  Future<void> _fetchFoursquarePhotos() async {
-    // コスト削減: 詳細画面で追加の写真取得をすべて廃止。
-    // 旧経路: Foursquare /photos (10枚) + Place Details Legacy (8枚) を毎詳細閲覧で実行。
-    //         1詳細あたり $0.073 程度かかっていた。
-    // 新仕様: 検索時に取得した写真（1枚）だけを表示する。
-    // 追加で写真を見たい場合は「Googleマップで開く」から外部アプリへ。
-    return;
   }
 
   // 削除済み: _fetchPhotosByFoursquareCross / _fetchFsqPhotosByFsqId /

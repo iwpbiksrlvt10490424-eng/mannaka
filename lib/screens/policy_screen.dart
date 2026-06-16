@@ -18,7 +18,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
       body: const SingleChildScrollView(
         padding: EdgeInsets.all(20),
         child: _PolicyContent(
-          header: 'Aimachi プライバシーポリシー\n制定日：2024年4月1日\n最終改定日：2026年6月12日',
+          header: 'Aimachi プライバシーポリシー\n制定日：2024年4月1日\n最終改定日：2026年6月17日',
           sections: [
             _PolicySection(
               title: '第1条（個人情報の定義）',
@@ -76,10 +76,6 @@ class PrivacyPolicyScreen extends StatelessWidget {
                   '提供情報：ユーザーが選択した駅の緯度・経度、検索条件\n'
                   '利用目的：グループ集合場所のレストラン情報取得\n'
                   'プライバシーポリシー：https://www.recruit.co.jp/privacy/\n\n'
-                  '【Foursquare Labs, Inc.（Foursquare Places API）】\n'
-                  '提供情報：検索時の緯度・経度、検索条件\n'
-                  '利用目的：周辺レストラン・施設情報の取得\n'
-                  'プライバシーポリシー：https://foursquare.com/legal/privacy\n\n'
                   '【OpenStreetMap コミュニティ（Overpass API）】\n'
                   '提供情報：検索時の緯度・経度、検索条件\n'
                   '利用目的：周辺施設情報の取得（フォールバック）\n'
@@ -157,7 +153,7 @@ class TermsScreen extends StatelessWidget {
       body: const SingleChildScrollView(
         padding: EdgeInsets.all(20),
         child: _PolicyContent(
-          header: 'Aimachi 利用規約\n制定日：2024年4月1日\n最終改定日：2025年3月15日',
+          header: 'Aimachi 利用規約\n制定日：2024年4月1日\n最終改定日：2026年6月17日',
           sections: [
             _PolicySection(
               title: '第1条（本規約の適用）',
@@ -209,7 +205,6 @@ class TermsScreen extends StatelessWidget {
                   '当アプリは以下について一切の責任を負いません。\n\n'
                   '・本サービスが提供するお店情報の正確性、完全性、最新性\n'
                   '・本サービスを通じた予約・利用に関してユーザーとお店との間に生じたトラブル\n'
-                  '・位置情報の精度に起因する損害\n'
                   '・本サービスの利用または利用不能によって生じた直接・間接の損害\n'
                   '・第三者が本サービスに関連して行った行為により生じた損害\n\n'
                   '当アプリが責任を負う場合においても、その賠償額はユーザーが被った実損害額を上限とします。',

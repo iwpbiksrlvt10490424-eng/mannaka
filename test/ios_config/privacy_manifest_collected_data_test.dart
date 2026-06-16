@@ -137,42 +137,12 @@ void main() {
   // ══════════════════════════════════════════════════════════════
 
   group('プライバシーポリシー — 外部API記載', () {
-    test('第3条に Foursquare API が記載されているとき 外部サービスの透明性が確保されている', () {
+    // Foursquare は写真取得廃止に伴い未使用化(2026-06)。規約から削除済みのため
+    // 「Foursquare記載」を要求するテストは撤去。代わりに未記載を確認する。
+    test('未使用のFoursquareがプライバシーポリシーに残っていない', () {
       final content = _readPolicySource();
-
-      // Foursquare への情報提供が第3条に記載されていること
-      expect(
-        content,
-        contains('Foursquare'),
-        reason:
-            'プライバシーポリシー第3条に Foursquare API が記載されていません。\n'
-            'アプリは Foursquare Places API に緯度経度を送信して\n'
-            '周辺レストラン情報を取得しているため、記載が必要です。',
-      );
-    });
-
-    test('第3条に Foursquare への提供情報（緯度・経度）が明記されているとき 送信データが開示されている', () {
-      final content = _readPolicySource();
-
-      // Foursquare セクションに緯度・経度の記載があること
-      final hasFoursquare = content.contains('Foursquare');
-      if (!hasFoursquare) {
-        fail('Foursquare の記載自体がないため、提供情報の検証ができません');
-      }
-
-      // 「緯度」「経度」または「位置情報」の記載を確認
-      // Foursquare の前後で提供情報として位置データに言及しているか
-      final foursquareSection = RegExp(
-        r'Foursquare.*?(緯度|経度|位置情報|検索条件)',
-        dotAll: true,
-      );
-      expect(
-        foursquareSection.hasMatch(content),
-        isTrue,
-        reason:
-            'Foursquare API への提供情報（緯度・経度等）が明記されていません。\n'
-            '第3条の Hotpepper と同様の形式で、送信データを開示してください。',
-      );
+      expect(content.contains('Foursquare'), isFalse,
+          reason: 'Foursquareは未使用。規約に残骸を残さない。');
     });
 
     test('第3条に Overpass API が記載されているとき 外部サービスの透明性が確保されている', () {

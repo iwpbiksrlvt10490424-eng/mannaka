@@ -390,9 +390,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                   // 入れ替わり、計測位置がズレるバグがあった。
                   // 外側を KeyedSubtree で固定して、ハイライトが「詳細条件」
                   // 行に正しく当たるようにする。
-                  KeyedSubtree(
-                    key: _detailsKey,
-                    child: Theme(
+                  // 強調枠を「詳細条件」見出し行だけに限定するため key は title へ移設。
+                  // 外側は構造維持のための単純ラッパー。
+                  Builder(builder: (context) => Theme(
                     data: Theme.of(context).copyWith(
                       dividerColor: Colors.transparent,
                     ),
@@ -404,20 +404,23 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                       collapsedBackgroundColor: AppColors.surface,
                       iconColor: AppColors.textSecondary,
                       collapsedIconColor: AppColors.textSecondary,
-                      title: Row(
-                        children: const [
-                          Icon(Icons.tune_rounded,
-                              size: 18, color: AppColors.textSecondary),
-                          SizedBox(width: 8),
-                          Text(
-                            '詳細条件',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.textPrimary,
+                      title: KeyedSubtree(
+                        key: _detailsKey,
+                        child: Row(
+                          children: const [
+                            Icon(Icons.tune_rounded,
+                                size: 18, color: AppColors.textSecondary),
+                            SizedBox(width: 8),
+                            Text(
+                              '詳細条件',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.textPrimary,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                       children: [
                         // ─── 日程・時間帯 ─────────────────────────────

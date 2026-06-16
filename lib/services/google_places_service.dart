@@ -17,9 +17,12 @@ class GooglePlacesService {
       'https://places.googleapis.com/v1/places:searchNearby';
 
   /// 返してほしいフィールドを絞って課金を最小化する（field mask）。
+  // コスト最適化(2026-06): rating / userRatingCount / priceLevel は Places API の
+  // Enterprise SKU を発動させ、無料枠が月1,000回に制限される（単価も最上位）。
+  // これらを外すと Pro SKU に下がり、無料枠 月5,000回・単価も低下する。
+  // Google由来店は予算・評価を「不明」として扱う（midpoint_service が中立処理）。
   static const _fieldMask =
-      'places.id,places.displayName,places.location,places.rating,'
-      'places.userRatingCount,places.priceLevel,places.types,'
+      'places.id,places.displayName,places.location,places.types,'
       'places.formattedAddress,places.photos';
 
   /// 指定座標周辺のお店を検索。最大 20 件返る。
@@ -104,27 +107,13 @@ class GooglePlacesService {
     final lat = (loc?['latitude'] as num?)?.toDouble();
     final lng = (loc?['longitude'] as num?)?.toDouble();
 
-    // priceLevel は enum 文字列で返る
-    final priceLevel = p['priceLevel']?.toString() ?? '';
-    final priceAvg = switch (priceLevel) {
-      'PRICE_LEVEL_FREE' => 500,
-      'PRICE_LEVEL_INEXPENSIVE' => 1500,
-      'PRICE_LEVEL_MODERATE' => 3000,
-      'PRICE_LEVEL_EXPENSIVE' => 5000,
-      'PRICE_LEVEL_VERY_EXPENSIVE' => 10000,
-      _ => 0, // 不明時は 0（フィルタで素通り）
-    };
-    final priceLabel = switch (priceLevel) {
-      'PRICE_LEVEL_FREE' => '¥〜500',
-      'PRICE_LEVEL_INEXPENSIVE' => '¥〜1,500',
-      'PRICE_LEVEL_MODERATE' => '¥1,500〜3,000',
-      'PRICE_LEVEL_EXPENSIVE' => '¥3,000〜5,000',
-      'PRICE_LEVEL_VERY_EXPENSIVE' => '¥5,000〜',
-      _ => '',
-    };
-
-    final double? rating = (p['rating'] as num?)?.toDouble(); // #D-3: 0.0埋め禁止(ダミー値)。不明はnull
-    final reviewCount = (p['userRatingCount'] as num?)?.toInt() ?? 0;
+    // コスト最適化(2026-06): priceLevel / rating / userRatingCount は FieldMask から
+    // 除外済み（Enterprise SKU 回避）。よって Google由来店は予算・評価を取得しない。
+    // priceAvg==0 → 予算フィルタ素通り・スコア中立、rating==null → 評価スコア中立。
+    const int priceAvg = 0; // 予算不明
+    const String priceLabel = ''; // 予算表示なし
+    const double? rating = null; // 評価は取得しない（#D-3 ダミー値禁止：不明はnull）
+    const int reviewCount = 0; // 評価件数も取得しない
     final types = (p['types'] as List?)?.cast<String>() ?? [];
     // ユーザーが指定したカテゴリ（例: 居酒屋）があればそれを優先する。
     // Google の types からの自動マッピングだと「居酒屋」のような日本特有カテゴリに

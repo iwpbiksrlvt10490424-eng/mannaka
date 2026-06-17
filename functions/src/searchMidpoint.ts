@@ -87,19 +87,23 @@ app.post('/', async (req: Request, res: Response) => {
       return;
     }
 
-    // Hotpepper + Google Places を並列実行
-    const [hpShops, gpShops] = await Promise.all([
-      hotpepper
-        .searchNearby({
-          lat: centroid.lat,
-          lng: centroid.lng,
-          range: 2,
-          count: 20,
-          privateRoom: body.hasPrivateRoom,
-          freeDrink: body.hasFreeDrink,
-        })
-        .catch(() => []),
-      googlePlaces
+    // コスト最適化(iOS整合): Hotpepper(無料)を先に取得し、薄い時だけ Google(有料)を追加。
+    // Hotpepper が十分(>=10件)なら Google searchNearby ($0.032/call) は呼ばない。
+    const hpShops = await hotpepper
+      .searchNearby({
+        lat: centroid.lat,
+        lng: centroid.lng,
+        range: 2,
+        count: 20,
+        privateRoom: body.hasPrivateRoom,
+        freeDrink: body.hasFreeDrink,
+      })
+      .catch(() => [] as hotpepper.HotpepperShop[]);
+
+    const MIN_SHOPS_BEFORE_GOOGLE = 10;
+    let gpShops: googlePlaces.GooglePlaceShop[] = [];
+    if (hpShops.length < MIN_SHOPS_BEFORE_GOOGLE) {
+      gpShops = await googlePlaces
         .searchNearby({
           lat: centroid.lat,
           lng: centroid.lng,
@@ -107,8 +111,8 @@ app.post('/', async (req: Request, res: Response) => {
           category: body.category,
           maxCount: 20,
         })
-        .catch(() => []),
-    ]);
+        .catch(() => [] as googlePlaces.GooglePlaceShop[]);
+    }
 
     // 結合: Hotpepper を優先しつつ、Google 側で評価情報を補強する
     const merged = mergeShops(hpShops, gpShops);

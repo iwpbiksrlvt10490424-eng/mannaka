@@ -2,7 +2,7 @@
 // 再配信経路（readIosAndConvert）に適用する。
 //
 // 背景（C-1 / CRITICAL のサーバ側経路）:
-//   searchCache.ts:readIosAndConvert() は iOS が書いた `restaurant_cache_v2` の
+//   searchCache.ts:readIosAndConvert() は iOS が書いた `restaurant_cache_v3` の
 //   `hotpepperUrl` を無検証で Web 応答（MergedShop.hotpepperUrl）へ再配信していた。
 //   汚染キャッシュに仕込まれたフィッシング URL がそのまま Web の予約リンクに着地する。
 //
@@ -27,7 +27,7 @@ jest.mock('firebase-admin', () => {
     collection: (name: string) => ({
       // self コレクションは常に未ヒットにして iOS 経路へフォールバックさせる
       doc: (_id: string) =>
-        name === 'restaurant_cache_v2'
+        name === 'restaurant_cache_v3'
           ? makeDocRef(mockState.ios)
           : makeDocRef(null),
     }),

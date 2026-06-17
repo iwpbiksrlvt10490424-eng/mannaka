@@ -44,7 +44,7 @@ jest.mock('firebase-admin', () => {
     collection: (name: string) => ({
       // self コレクションは常に未ヒットにして iOS 経路へフォールバックさせる
       doc: (_id: string) =>
-        name === 'restaurant_cache_v2'
+        name === 'restaurant_cache_v3'
           ? makeDocRef(mockState.ios)
           : makeDocRef(null),
     }),

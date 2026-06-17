@@ -39,9 +39,11 @@ export async function searchNearby(opts: NearbyOptions): Promise<GooglePlaceShop
     throw new Error('GOOGLE_PLACES_KEY is not configured on Cloud Functions');
   }
 
+  // コスト最適化(iOS整合): rating/userRatingCount/priceLevel は Enterprise SKU を
+  // 発動させ無料枠が月1,000回に制限される。これらは Web 表示に未使用(★非表示・
+  // budget は Google 由来店では空)のため除外し Pro SKU に下げる(無料枠5,000回・単価減)。
   const fieldMask =
-    'places.id,places.displayName,places.location,places.rating,' +
-    'places.userRatingCount,places.priceLevel,places.types,' +
+    'places.id,places.displayName,places.location,places.types,' +
     'places.formattedAddress,places.photos';
 
   const body = {

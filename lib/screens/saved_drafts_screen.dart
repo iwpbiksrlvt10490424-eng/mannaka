@@ -316,7 +316,7 @@ class _DraftCardState extends ConsumerState<_DraftCard> {
                               iconColor: Colors.white),
                         const SizedBox(width: 6),
                         Text(
-                          _sending ? '送信中…' : 'LINEで送る',
+                          _sending ? '送信中…' : 'LINE送付',
                           style: const TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w800,

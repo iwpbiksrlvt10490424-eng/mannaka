@@ -63,10 +63,9 @@ class _RestaurantDetailScreenState extends ConsumerState<RestaurantDetailScreen>
     WidgetsBinding.instance.addObserver(this);
   }
 
-  // 削除済み: _fetchPhotosByFoursquareCross / _fetchFsqPhotosByFsqId /
-  // _fetchGooglePlacesPhotos （詳細画面で追加で写真を取りに行く経路）。
-  // 1詳細閲覧で Place Details + Place Photos × 8枚 = $0.073 課金されていた。
-  // 履歴から git で復活可能。
+  // 削除済み: 外部 Places API による追加写真取得経路（詳細画面で追加で写真を
+  // 取りに行く経路）。1詳細閲覧で Place Details + Place Photos × 8枚 = $0.073
+  // 課金されていた。履歴から git で復活可能。
 
   @override
   void dispose() {
@@ -868,7 +867,7 @@ class _LineShareSheet extends StatelessWidget {
                         painter: _MiniLinePainter(iconColor: Colors.white)),
                   ),
                   const SizedBox(width: 8),
-                  const Text('LINEで送る',
+                  const Text('LINE送付',
                       style: TextStyle(
                           fontSize: 16, fontWeight: FontWeight.w700)),
                 ],

@@ -177,7 +177,7 @@ class _CandidateShareSheetState extends ConsumerState<CandidateShareSheet> {
                     : const LineIcon(
                         size: 22, filled: false, iconColor: Colors.white),
                 label: Text(
-                  _sharing ? '準備中…' : '$sendCount件をLINEで送る',
+                  _sharing ? '準備中…' : '$sendCount件をLINE送付',
                   style: const TextStyle(
                       fontSize: 15, fontWeight: FontWeight.w700),
                 ),

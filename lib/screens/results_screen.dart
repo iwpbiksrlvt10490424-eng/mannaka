@@ -593,9 +593,9 @@ class _SelectionShareBarState extends State<_SelectionShareBar> {
                           size: 20, filled: false, iconColor: Colors.white),
                       const SizedBox(width: 8),
                       Text(
-                        // 上部スポットライトカードの「集合場所をLINEで送る」と
+                        // 上部スポットライトカードの「集合場所をLINE送付」と
                         // 役割を区別。こちらは選んだ店舗候補のシェア。
-                        'お店${widget.count}件をLINEで送る',
+                        'お店${widget.count}件をLINE送付',
                         style: const TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w800,
@@ -1692,13 +1692,13 @@ class _MeetingPointSpotlightCard extends ConsumerWidget {
           ],
           const SizedBox(height: 10),
           // LINE 共有: solid 緑で「集合場所をシェア」と明示。
-          // 下部の「N件をLINEで送る」（候補店シェア）と役割を区別する文言に変更。
+          // 下部の「N件をLINE送付」（候補店シェア）と役割を区別する文言に変更。
           SizedBox(
             width: double.infinity,
             height: 44,
             child: Semantics(
               button: true,
-              label: '集合場所をLINEで送る',
+              label: '集合場所をLINE送付',
               child: ElevatedButton.icon(
                 onPressed: () async {
                   HapticFeedback.mediumImpact();
@@ -1717,7 +1717,7 @@ class _MeetingPointSpotlightCard extends ConsumerWidget {
                 },
                 icon: const LineIcon(
                     size: 18, filled: false, iconColor: Colors.white),
-                label: const Text('集合場所をLINEで送る',
+                label: const Text('集合場所をLINE送付',
                     style: TextStyle(
                         fontSize: 14, fontWeight: FontWeight.w800)),
                 style: ElevatedButton.styleFrom(

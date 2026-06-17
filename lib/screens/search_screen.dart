@@ -83,7 +83,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           targetKey: null,
           title: '⑤ 結果をLINEで共有',
           description:
-              '気になるお店を最大5件選んで「LINEで送る」をタップ。集合場所と候補が整形済みで友達に届きます。',
+              '気になるお店を最大5件選んで「LINE送付」をタップ。集合場所と候補が整形済みで友達に届きます。',
         ),
       ],
     );

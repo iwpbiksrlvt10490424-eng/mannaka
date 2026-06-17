@@ -9,7 +9,7 @@ import 'reservation_url.dart';
 /// 文面方針（v1.0.9）:
 /// - 押し売りキャッチコピーは置かない（受信側の不快感が一番の DL ブロッカー）
 /// - データそのものを主役にする。装飾語は最小限
-/// - 末尾フッターは「Aimachi」 + App Store URL の 2 行だけで統一
+/// - 末尾フッターは「まちあい」 + App Store URL の 2 行だけで統一
 class ShareUtils {
   static const appStoreId = '6761008332';
   static const appStoreUrl =
@@ -20,9 +20,9 @@ class ShareUtils {
       'itms-apps://itunes.apple.com/app/id$appStoreId?action=write-review';
 
   /// LINE 共有本文の末尾フッター（ブランド名のみ）。
-  /// 旧 `lineDownloadCta` の「あなたもAimachi（無料）で…」は宣伝感が強く
+  /// 旧 `lineDownloadCta` の「あなたもまちあい（無料）で…」は宣伝感が強く
   /// 受信側の反応を下げていたため撤去。URL と並べたブランド名 1 行のみ。
-  static const footerBrand = 'Aimachi';
+  static const footerBrand = 'まちあい';
 
   /// 旧フィールド互換（既存テストで参照）。新コードでは footerBrand を使う。
   static const lineDownloadCta = footerBrand;
@@ -31,9 +31,9 @@ class ShareUtils {
   /// `sb.write(appStoreUrl)` で終わるため最後は改行しない（LINE の URL
   /// プレビュー表示の都合）。
   ///
-  /// [context] にコンテキスト固有の説明文（例: "Aimachi で予約しました"）を
+  /// [context] にコンテキスト固有の説明文（例: "まちあい で予約しました"）を
   /// 渡すと、その 1 行がブランド名の代わりに入る。デフォルトはブランド名のみ。
-  /// このフックで「Aimachi が何をしたか」を受信側に短く伝え、自然に
+  /// このフックで「まちあい が何をしたか」を受信側に短く伝え、自然に
   /// アプリ存在を認知させる（押し売り CTA は使わない）。
   static void _writeFooter(StringBuffer sb, [String? context]) {
     sb.writeln('');
@@ -90,7 +90,7 @@ class ShareUtils {
       sb.writeln('https://maps.google.com/maps?q=$lat,$lng');
     }
 
-    _writeFooter(sb, 'Aimachi で予約しました');
+    _writeFooter(sb, 'まちあい で予約しました');
     return sb.toString();
   }
 
@@ -158,7 +158,7 @@ class ShareUtils {
           '  ${shortStoreUrl(r.hotpepperUrl, r.name, r.stationName, lat: r.lat, lng: r.lng)}');
     }
 
-    _writeFooter(sb, 'Aimachi で集合場所のまんなかから探したお店です');
+    _writeFooter(sb, 'まちあい で集合場所のまんなかから探したお店です');
     return sb.toString();
   }
 
@@ -218,7 +218,7 @@ class ShareUtils {
       sb.writeln('https://maps.google.com/?q=${point.lat},${point.lng}');
     }
 
-    _writeFooter(sb, 'Aimachi で全員の最寄り駅から計算した集合場所です');
+    _writeFooter(sb, 'まちあい で全員の最寄り駅から計算した集合場所です');
     return sb.toString();
   }
 
@@ -227,7 +227,7 @@ class ShareUtils {
     return launchLineWithText(buildLineTextForMeetingPoints(state));
   }
 
-  /// 友達を Aimachi に招待する LINE 本文。
+  /// 友達を まちあい に招待する LINE 本文。
   /// マイページの「LINEで紹介する」から呼ぶ。会話っぽい短文。
   static String buildInviteFriendsText({String? hostName}) {
     final from = (hostName != null && hostName.trim().isNotEmpty)
@@ -244,7 +244,7 @@ class ShareUtils {
     return sb.toString();
   }
 
-  /// 友達を Aimachi に招待する LINE を起動。
+  /// 友達を まちあい に招待する LINE を起動。
   static Future<bool> inviteFriendsViaLine({String? hostName}) async {
     return launchLineWithText(buildInviteFriendsText(hostName: hostName));
   }

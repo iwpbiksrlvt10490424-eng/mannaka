@@ -117,7 +117,7 @@ void main() {
           '📍 新宿駅\n'
           'https://maps.google.com/?q=35.69,139.7\n'
           '\n'
-          'Aimachi で全員の最寄り駅から計算した集合場所です\n'
+          'まちあい で全員の最寄り駅から計算した集合場所です\n'
           'https://apps.apple.com/jp/app/aimachi/id6761008332';
 
       expect(
@@ -434,7 +434,7 @@ void main() {
           '⏱ あや 10分 / ゆう 11分\n'
           'https://maps.google.com/?q=35.69,139.7\n'
           '\n'
-          'Aimachi で全員の最寄り駅から計算した集合場所です\n'
+          'まちあい で全員の最寄り駅から計算した集合場所です\n'
           'https://apps.apple.com/jp/app/aimachi/id6761008332';
 
       expect(
@@ -449,12 +449,12 @@ void main() {
             '  → 空行 → 📍駅1 → ⏱行1\n'
             '  → 空行 → 📍駅2 → ⏱行2\n'
             '  → 空行 → 📍駅3 → ⏱行3\n'
-            '  → 空行 → "Aimachi"\n'
+            '  → 空行 → "まちあい"\n'
             '  → App Store URL（末尾改行なし）\n'
             '\n'
             '注意: 各 📍 ブロックの **前** に空行が入る（for ループ先頭の\n'
             'writeln("")）。最後の ⏱ 行直後にも 1 件分空行があり、その後に\n'
-            '"Aimachi" が続く。',
+            '"まちあい" が続く。',
       );
     });
   });

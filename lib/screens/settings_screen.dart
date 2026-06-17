@@ -396,7 +396,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       leading: const LineIcon(size: 28, filled: true),
                       label: 'LINEで紹介する',
                       color: const Color(0xFF06C755),
-                      subtitle: '友達にAimachi を教えよう',
+                      subtitle: '友達にまちあい を教えよう',
                       onTap: () async {
                         // E1: 招待文は ShareUtils.buildInviteFriendsText で
                         // 1 箇所に集約。ホスト名（自分のニックネーム）も差し込み。
@@ -430,7 +430,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         await Share.share(
                           'お店選び、もう迷わない\n\n'
                           'みんなの駅を入れるだけで、全員が行きやすいお店を自動で提案してくれるよ\n\n'
-                          'Aimachi（無料）\n${ShareUtils.appStoreUrl}',
+                          'まちあい（無料）\n${ShareUtils.appStoreUrl}',
                           sharePositionOrigin: Rect.fromCenter(
                             center: Offset(
                               size.width / 2,
@@ -493,9 +493,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       label: 'お問い合わせ',
                       color: const Color(0xFF3B82F6),
                       onTap: () => launchUrl(
-                        // subject: 「Aimachi お問い合わせ」
+                        // subject: 「まちあい お問い合わせ」
                         Uri.parse(
-                          'mailto:support@mannaka.app?subject=Aimachi%20%E3%81%8A%E5%95%8F%E3%81%84%E5%90%88%E3%82%8F%E3%81%9B',
+                          'mailto:support@mannaka.app?subject=まちあい%20%E3%81%8A%E5%95%8F%E3%81%84%E5%90%88%E3%82%8F%E3%81%9B',
                         ),
                         mode: LaunchMode.externalApplication,
                       ),
@@ -505,9 +505,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       label: 'バグ・改善要望を送る',
                       color: const Color(0xFFEF4444),
                       onTap: () => launchUrl(
-                        // subject: 「Aimachi 不具合・改善要望」
+                        // subject: 「まちあい 不具合・改善要望」
                         Uri.parse(
-                          'mailto:support@mannaka.app?subject=Aimachi%20%E4%B8%8D%E5%85%B7%E5%90%88%E3%83%BB%E6%94%B9%E5%96%84%E8%A6%81%E6%9C%9B',
+                          'mailto:support@mannaka.app?subject=まちあい%20%E4%B8%8D%E5%85%B7%E5%90%88%E3%83%BB%E6%94%B9%E5%96%84%E8%A6%81%E6%9C%9B',
                         ),
                         mode: LaunchMode.externalApplication,
                       ),

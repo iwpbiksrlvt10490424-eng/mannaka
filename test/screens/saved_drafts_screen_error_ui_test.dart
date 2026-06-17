@@ -1,33 +1,33 @@
 // TDD Red フェーズ
 // Cycle 23: saved_drafts_screen.dart の LINE 本文ブランド表記を
-//           「まんなか（無料）」→「Aimachi（無料）」へ差し戻す（commit 9d3e746 整合化）。
+//           「まんなか（無料）」→「まちあい（無料）」へ差し戻す（commit 9d3e746 整合化）。
 //
 // 経緯:
-//   - 2026-04-23 commit 9d3e746（ユーザー本人）で UI 全域は「Aimachi」に確定。
+//   - 2026-04-23 commit 9d3e746（ユーザー本人）で UI 全域は「まちあい」に確定。
 //     概念語のみ「まんなか」で残す方針が確立した。
 //   - 2026-04-24 Cycle 16（未コミット）が backlog の旧 Cycle 11〜13 記載を根拠に
-//     `saved_drafts_screen.dart:187` を `Aimachi（無料）` → `まんなか（無料）` に機械的置換し、
+//     `saved_drafts_screen.dart:187` を `まちあい（無料）` → `まんなか（無料）` に機械的置換し、
 //     方針を局所的に破壊した。
-//   - 同 commit で本テストの [3] 群も「Aimachi 禁止 / まんなか（無料）必須」に書き換えられたため、
+//   - 同 commit で本テストの [3] 群も「まちあい 禁止 / まんなか（無料）必須」に書き換えられたため、
 //     本番だけ戻しても [3] 群が再 Red 化する。本サイクルではテスト期待値を反転させてから
 //     本番を Green 化する（テストファースト）。
 //
 // 現状（Cycle 16 直後）:
 //   - L187: `sb.writeln('あなたもまんなか（無料）で同じ条件のお店を探してみましょう👇');`
 //     → 直後の `appStoreUrl` の slug が `app/aimachi/` のため、LINE 受信者は「まんなか」で
-//        検索して見つからず「Aimachi」ページに着地し、ブランド整合性が毀損する。
-//   - 本テスト [3] 群が「Aimachi 禁止 / まんなか（無料）必須」で固定化されている。
+//        検索して見つからず「まちあい」ページに着地し、ブランド整合性が毀損する。
+//   - 本テスト [3] 群が「まちあい 禁止 / まんなか（無料）必須」で固定化されている。
 //
 // 修正方針（feature-implementer への引き継ぎ）:
 //   A. saved_drafts_screen.dart L187 の LINE 誘導文を
-//      `'Aimachi'` に戻す。
+//      `'まちあい'` に戻す。
 //      （share_utils.dart:194 と完全一致させ、ブランド表記の単一の真実源を作る）
 //   B. ShareUtils.appStoreUrl 経由の URL 一元参照は維持する（[3] のテスト2・3 は変更なし）。
 //   C. error UI が _empty() から分離されている回帰テスト [1][2] 群は変更なし
 //      （Cycle 16 で導入された _errorUi 分岐は仕様として残す）。
 //
 // スコープ外:
-//   - 他ファイルの Aimachi 表記（既に share_utils.dart 等で整合済み）
+//   - 他ファイルの まちあい 表記（既に share_utils.dart 等で整合済み）
 //   - 未コミットの Cycle 16〜22 差分の棚卸し（別タスク）
 
 import 'dart:async';
@@ -227,24 +227,24 @@ void main() {
   });
 
   // ══════════════════════════════════════════════════════════════════════
-  // [3] ソース静的契約（LINE 誘導文のブランド表記 = Aimachi 必須 / まんなか禁止）
+  // [3] ソース静的契約（LINE 誘導文のブランド表記 = まちあい 必須 / まんなか禁止）
   // ══════════════════════════════════════════════════════════════════════
 
   group('saved_drafts_screen.dart ソース契約 — LINE 誘導文のブランド整合', () {
-    test('フッター文に "Aimachi" を含み、旧 CTA 文言が残らない（v1.0.9 方針）', () {
+    test('フッター文に "まちあい" を含み、旧 CTA 文言が残らない（v1.0.9 方針）', () {
       final src = _readSource();
 
       // v1.0.9 で旧 lineDownloadCta（押し売り文）は撤去。
-      // 各 LINE 共有経路は「Aimachi で〇〇しました」型の文脈付きフッター
-      // を採用する。saved_drafts_screen でも同様で、本文中に Aimachi の
+      // 各 LINE 共有経路は「まちあい で〇〇しました」型の文脈付きフッター
+      // を採用する。saved_drafts_screen でも同様で、本文中に まちあい の
       // ブランド名 を含む説明文が入っていることをガード。
       expect(
-        src.contains('Aimachi'),
+        src.contains('まちあい'),
         isTrue,
-        reason: 'saved_drafts_screen.dart の LINE 本文に Aimachi のブランド名が含まれていません。',
+        reason: 'saved_drafts_screen.dart の LINE 本文に まちあい のブランド名が含まれていません。',
       );
       expect(
-        src.contains('あなたもAimachi（無料）'),
+        src.contains('あなたもまちあい（無料）'),
         isFalse,
         reason: '旧 CTA リテラルが残っています。',
       );
@@ -287,14 +287,14 @@ void main() {
     test('「まんなか（無料）」表記が LINE 本文に残っていないこと（Cycle 16 誤置換の差し戻し）', () {
       final src = _readSource();
 
-      // Cycle 16（未コミット）が L187 を `Aimachi（無料）` → `まんなか（無料）` に
+      // Cycle 16（未コミット）が L187 を `まちあい（無料）` → `まんなか（無料）` に
       // 機械的置換した。本サイクルで差し戻すため、誘導文に「まんなか（無料）」は
       // 残っていてはならない（概念語としての「まんなか」は本ファイルでは使わない）。
       expect(
         src.contains('まんなか（無料）'),
         isFalse,
         reason: 'saved_drafts_screen.dart の LINE 誘導文に「まんなか（無料）」が残っています。\n'
-            'commit 9d3e746 の方針（UI=Aimachi）に差し戻し、share_utils.dart:194 と同一表記にしてください。',
+            'commit 9d3e746 の方針（UI=まちあい）に差し戻し、share_utils.dart:194 と同一表記にしてください。',
       );
     });
   });

@@ -239,7 +239,7 @@ void main() {
       final state = SearchState();
       final text =
           ShareUtils.buildLineTextForSelections(state, [_entry()]);
-      expect(text, contains('Aimachi'),
+      expect(text, contains('まちあい'),
           reason: '共有テキスト本体（純関数）の中身は LINE URL スキーム変更とは独立。');
       expect(text, isNot(contains('line://')),
           reason: '共有テキスト本体に LINE URL スキームを混入させてはならない。');
@@ -248,7 +248,7 @@ void main() {
     test('buildLineTextForMeetingPoints の出力は line: 化に巻き込まれない', () {
       final state = SearchState(results: [_meetingPoint()]);
       final text = ShareUtils.buildLineTextForMeetingPoints(state);
-      expect(text, contains('Aimachi'));
+      expect(text, contains('まちあい'));
       expect(text, isNot(contains('line://')));
     });
   });

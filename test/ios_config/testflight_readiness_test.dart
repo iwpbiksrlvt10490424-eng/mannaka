@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// 受け入れ条件:
 /// 1. Bundle ID が全ファイルで統一されている（jp.aitime.mannaka）
 /// 2. PrivacyInfo.xcprivacy が存在し、必須APIタイプを宣言している
-/// 3. CFBundleDisplayName / CFBundleName が「Aimachi」に統一されている
+/// 3. CFBundleDisplayName / CFBundleName が「まちあい」に統一されている
 /// 4. ExportOptions.plist に正しい Bundle ID が記載されている
 void main() {
   group('TestFlight配布準備 — Bundle ID整合性', () {
@@ -175,7 +175,7 @@ void main() {
   });
 
   group('TestFlight配布準備 — アプリ表示名', () {
-    test('Info.plist の CFBundleDisplayName が「Aimachi」のとき ホーム画面に正しい名前が表示される', () {
+    test('Info.plist の CFBundleDisplayName が「まちあい」のとき ホーム画面に正しい名前が表示される', () {
       final file = File('ios/Runner/Info.plist');
       final content = file.readAsStringSync();
 
@@ -186,13 +186,13 @@ void main() {
           reason: 'CFBundleDisplayName が見つからない');
 
       final displayName = displayNameMatch!.group(1)!;
-      expect(displayName, equals('Aimachi'),
+      expect(displayName, equals('まちあい'),
           reason:
               'CFBundleDisplayName が「$displayName」になっている。\n'
-              '「Aimachi」に修正する必要がある');
+              '「まちあい」に修正する必要がある');
     });
 
-    test('Info.plist の CFBundleName が「Aimachi」のとき システムに正しい名前が認識される', () {
+    test('Info.plist の CFBundleName が「まちあい」のとき システムに正しい名前が認識される', () {
       final file = File('ios/Runner/Info.plist');
       final content = file.readAsStringSync();
 
@@ -203,10 +203,10 @@ void main() {
           reason: 'CFBundleName が見つからない');
 
       final bundleName = bundleNameMatch!.group(1)!;
-      expect(bundleName, equals('Aimachi'),
+      expect(bundleName, equals('まちあい'),
           reason:
               'CFBundleName が「$bundleName」になっている。\n'
-              '「Aimachi」に修正する必要がある');
+              '「まちあい」に修正する必要がある');
     });
   });
 

@@ -183,7 +183,7 @@ class _DraftCardState extends ConsumerState<_DraftCard> {
       sb.writeln('  ${ShareUtils.shortStoreUrl(c.hotpepperUrl, c.name, d.stationName, lat: c.lat, lng: c.lng)}');
     }
     sb.writeln('');
-    sb.writeln('Aimachi で集合場所のまんなかから探したお店です');
+    sb.writeln('まちあい で集合場所のまんなかから探したお店です');
     sb.write(ShareUtils.appStoreUrl);
     return sb.toString();
   }

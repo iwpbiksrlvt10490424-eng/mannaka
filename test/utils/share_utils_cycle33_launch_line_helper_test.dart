@@ -93,7 +93,7 @@ void main() {
     });
 
     test('通常テキスト + canLaunch=true のとき true 返り line: スキームで launchUrl が呼ばれる', () async {
-      const text = 'Aimachiで決まったお店を共有します';
+      const text = 'まちあいで決まったお店を共有します';
 
       final ok = await ShareUtils.launchLineWithText(text);
 

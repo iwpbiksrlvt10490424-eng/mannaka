@@ -829,7 +829,7 @@ class SearchNotifier extends Notifier<SearchState> {
       // タブ切替時は数百ms ロード表示が出るが、コスト 75% 削減を優先。
       await NotificationService.recordSearch();
 
-      // Firestoreに検索ログを記録（Aimachi指数ランキング用）
+      // Firestoreに検索ログを記録（まちあい指数ランキング用）
       if (results.isNotEmpty) {
         final bestStation = results.first;
         unawaited(AnalyticsService.logSearch(

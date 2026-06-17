@@ -157,7 +157,7 @@ void main() {
           '  イタリアン / 予算情報なし\n'
           '  $fallback\n'
           '\n'
-          'Aimachi で集合場所のまんなかから探したお店です\n'
+          'まちあい で集合場所のまんなかから探したお店です\n'
           'https://apps.apple.com/jp/app/aimachi/id6761008332';
 
       expect(
@@ -634,7 +634,7 @@ void main() {
           '  スペイン料理 / ¥4,000〜\n'
           '  https://www.hotpepper.jp/strJ003/\n'
           '\n'
-          'Aimachi で集合場所のまんなかから探したお店です\n'
+          'まちあい で集合場所のまんなかから探したお店です\n'
           'https://apps.apple.com/jp/app/aimachi/id6761008332';
 
       expect(

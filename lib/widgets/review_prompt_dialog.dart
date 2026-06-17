@@ -8,7 +8,7 @@ import '../utils/share_utils.dart';
 /// 5回目の検索を完了したユーザーに出すレビュー誘導ダイアログ。
 ///
 /// 設計方針:
-/// - 押し売りせず、ユーザーが Aimachi を実際に使った後（価値を感じたあと）
+/// - 押し売りせず、ユーザーが まちあい を実際に使った後（価値を感じたあと）
 ///   にだけ出る。NotificationService がカウントを保持する。
 /// - ボタンは 2 つだけ。「レビューを書く」「あとで」。
 /// - "あとで" を選んでも再勧誘はしない（NotificationService 側で 1 度きり）。
@@ -41,7 +41,7 @@ Future<void> showReviewPromptDialog(BuildContext context) async {
             ),
             const SizedBox(height: 14),
             const Text(
-              'Aimachi の使い心地',
+              'まちあい の使い心地',
               style: TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.w800,

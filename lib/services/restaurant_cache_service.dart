@@ -6,7 +6,7 @@ import '../models/restaurant.dart';
 /// Firestore-based restaurant search result cache.
 /// Cache key: centroid lat/lng rounded to 3 decimal places (~100m grid).
 ///
-/// コスト最適化: TTL を 15 分 → 30 日に延長。Aimachi のお店情報は
+/// コスト最適化: TTL を 15 分 → 30 日に延長。まちあい のお店情報は
 /// 1日で変わらないため、15分 TTL では同じ駅で日に何回も Google Places を
 /// 叩き直してしまう。30日に伸ばすことで重複検索を排除する。
 /// 副作用: 新規開店店舗が30日反映遅延するが、UX 上ほぼ問題ない。

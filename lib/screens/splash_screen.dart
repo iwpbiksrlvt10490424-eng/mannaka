@@ -12,7 +12,7 @@ import '../theme/app_theme.dart';
 
 /// アプリ初期化用のブートストラップ画面。
 ///
-/// 仕様変更: Aimachi アイコン/テキスト/アニメーションは廃止し、視覚的には空白の
+/// 仕様変更: まちあい アイコン/テキスト/アニメーションは廃止し、視覚的には空白の
 /// 単色画面として一瞬だけ表示する。中身（ATT 許可ダイアログ・MobileAds 初期化・
 /// SharedPreferences 読み込み・/onboarding か /main への遷移）は維持する。
 /// iOS の ATT は window が key かつ visible になった後でないとダイアログが

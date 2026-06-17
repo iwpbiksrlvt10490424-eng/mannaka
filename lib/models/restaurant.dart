@@ -81,7 +81,7 @@ class Restaurant {
   final bool course;
 
   // APIソース管理
-  final String sourceApi;        // 'hotpepper' | 'foursquare' | 'overpass' | 'mock'
+  final String sourceApi;        // 'hotpepper' | 'overpass' | 'mock'
   final String confidenceLevel;  // 'high' | 'medium' | 'low'
 
   // ── ジャンル詳細 ──────────────────────────────────────────────────

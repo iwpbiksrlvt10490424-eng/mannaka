@@ -10,13 +10,13 @@ import 'package:flutter_test/flutter_test.dart';
 ///   2. 位置情報の収集目的（AppFunctionality）が明記されている
 ///   3. 位置情報がユーザーIDに紐付かない（Linked = false）と宣言されている
 ///   4. 位置情報がトラッキングに使用されない（Tracking = false）と宣言されている
-///   5. プライバシーポリシーに Foursquare API が記載されている
+///   5. 未使用の外部サービスがプライバシーポリシーに残っていない（写真取得廃止済み）
 ///   6. プライバシーポリシーに Overpass API が記載されている
 ///
 /// Engineer への実装依頼:
 ///   1. ios/Runner/PrivacyInfo.xcprivacy の NSPrivacyCollectedDataTypes に
 ///      位置情報（PreciseLocation）エントリを追加
-///   2. lib/screens/policy_screen.dart 第3条に Foursquare / Overpass を追加
+///   2. lib/screens/policy_screen.dart 第3条に Overpass を記載（未使用サービスは残さない）
 
 /// PrivacyInfo.xcprivacy のソースを読み込む
 String _readPrivacyManifest() {
@@ -61,7 +61,7 @@ void main() {
         isFalse,
         reason:
             'NSPrivacyCollectedDataTypes が空の配列（<array/>）のままです。\n'
-            '位置情報を外部API（Hotpepper/Foursquare/Overpass）に送信しているため、\n'
+            '位置情報を外部API（Hotpepper/Overpass）に送信しているため、\n'
             'データ収集を宣言する必要があります。',
       );
     });
@@ -184,7 +184,7 @@ void main() {
       final content = _readPolicySource();
 
       // 現状の第4条に「位置情報は端末内でのみ処理し、外部サーバーへ送信しません」と
-      // 書かれているが、実際には Hotpepper/Foursquare/Overpass に緯度経度を送信している。
+      // 書かれているが、実際には Hotpepper/Overpass に緯度経度を送信している。
       // 第3条で外部APIへの送信を開示する以上、第4条の記述と矛盾する。
       // 「駅座標（最寄り駅の緯度経度）を検索目的で外部APIに送信します」等に修正すべき。
       expect(
@@ -192,7 +192,7 @@ void main() {
         isFalse,
         reason:
             '第4条に「位置情報は端末内でのみ処理し、外部サーバーへ送信しません」が残っています。\n'
-            '実際には Hotpepper/Foursquare/Overpass に駅座標（緯度経度）を送信しているため、\n'
+            '実際には Hotpepper/Overpass に駅座標（緯度経度）を送信しているため、\n'
             'この記述はユーザーに誤解を与えます。\n'
             '「GPS位置情報は最寄り駅の座標に変換してから外部APIに送信します」等に修正してください。',
       );

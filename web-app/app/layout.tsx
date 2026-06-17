@@ -104,6 +104,20 @@ export default function RootLayout({
           priceCurrency: 'JPY',
         },
       },
+      // ブランド実体（まちあい＝旧Aimachi）を Google に認識させ、ブランド検索に効かせる
+      {
+        '@type': 'Organization',
+        name: 'まちあい',
+        alternateName: 'Aimachi',
+        url: SITE_URL,
+      },
+      {
+        '@type': 'WebSite',
+        name: 'まちあい',
+        alternateName: ['Aimachi', 'まちあい 中間地点'],
+        url: SITE_URL,
+        inLanguage: 'ja',
+      },
     ],
   };
 

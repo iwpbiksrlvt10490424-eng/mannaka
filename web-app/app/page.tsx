@@ -4,6 +4,7 @@ import AppInstallFloater from '@/components/AppInstallFloater';
 import AppStoreBadge from '@/components/AppStoreBadge';
 import MidpointSearch from '@/components/MidpointSearch';
 import PersonaCases from '@/components/PersonaCases';
+import Faq from '@/components/Faq';
 
 const APP_STORE_URL =
   'https://apps.apple.com/jp/app/aimachi/id6761008332';
@@ -26,12 +27,24 @@ export default function HomePage() {
             事実と乖離するため）を撤去。冒頭から検索 UI に集中させる。 */}
         <section id="search" className="px-5 pt-6 pb-6">
           <div className="max-w-3xl mx-auto">
+            {/* SEO: ページ唯一の H1。ブランド(まちあい)＋カテゴリ(中間地点/待ち合わせ/集合場所)を含める */}
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-ink mb-2 leading-snug">
+              中間地点で待ち合わせ。
+              <br className="sm:hidden" />
+              まちあいが集合場所とお店を提案
+            </h1>
+            <p className="text-sm text-muted mb-5 leading-relaxed">
+              参加者の出発駅を入れるだけ。全員の移動時間が公平な「中間地点の駅」と、その周辺の待ち合わせ・集合場所＆食事のお店が見つかります。
+            </p>
             <MidpointSearch />
           </div>
         </section>
 
         {/* マーケ視点: 刺さるシチュエーション × ペルソナ */}
         <PersonaCases />
+
+        {/* SEO: FAQ（中間地点・待ち合わせの長尾クエリ＋FAQリッチリザルト） */}
+        <Faq />
 
         {/* App Store DL CTA（フッター上の最終誘導）*/}
         <section className="bg-ink text-white px-5 py-16">

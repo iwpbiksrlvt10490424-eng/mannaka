@@ -67,7 +67,7 @@ dev_dependencies:
 # following page: https://dart.dev/tools/pub/pubspec
 
 # The following section is specific to Flutter packages.
-flutter_icons:
+flutter_launcher_icons:
   ios: true
   android: false
   image_path: "assets/icon/app_icon.png"

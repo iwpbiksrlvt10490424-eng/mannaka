@@ -54,10 +54,6 @@
 	</array>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
-	<key>NSCameraUsageDescription</key>
-	<string>プロフィール画像を撮影するためにカメラへのアクセスが必要です</string>
-	<key>NSPhotoLibraryUsageDescription</key>
-	<string>プロフィール画像を設定するために写真へのアクセスが必要です</string>
 	<key>NSUserTrackingUsageDescription</key>
 	<string>あなたの興味に合った広告を表示するために使用します。許可しなくてもアプリは利用できます。</string>
 	<key>SKAdNetworkItems</key>

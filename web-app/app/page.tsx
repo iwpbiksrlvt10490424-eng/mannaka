@@ -9,7 +9,7 @@ const APP_STORE_URL =
   'https://apps.apple.com/jp/app/aimachi/id6761008332';
 
 export const metadata = {
-  title: 'Aimachi — みんなの中間地点で食事のお店を探す',
+  title: 'まちあい — 中間地点で待ち合わせ・集合場所とお店探し',
   description:
     '出発駅をそれぞれ入力するだけで、参加者全員の移動時間が公平になる「中間地点の駅」と、その周辺のおすすめ食事のお店をすぐに提案します。',
 };
@@ -42,7 +42,7 @@ export default function HomePage() {
             <h2 className="text-2xl sm:text-3xl font-extrabold mb-4 leading-snug">
               毎月の集合場所探しを、
               <br className="hidden md:inline" />
-              Aimachi に任せませんか
+              まちあい に任せませんか
             </h2>
             <p className="text-white/80 text-sm mb-8 leading-relaxed">
               グループ保存・履歴・LINE 共有・通知など、
@@ -58,7 +58,7 @@ export default function HomePage() {
         <footer className="bg-white px-5 py-8 border-t border-gray-100 text-center text-sm text-muted">
           <nav className="flex flex-wrap justify-center gap-x-6 gap-y-2 mb-4">
             <Link href="/about" className="hover:text-primary">
-              Aimachi について
+              まちあい について
             </Link>
             <Link href="/privacy" className="hover:text-primary">
               プライバシーポリシー
@@ -70,7 +70,7 @@ export default function HomePage() {
               お問い合わせ
             </Link>
           </nav>
-          <p>© 2026 Aimachi</p>
+          <p>© 2026 まちあい</p>
         </footer>
       </main>
 

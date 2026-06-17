@@ -78,7 +78,7 @@ export default function InListBanner({ index }: { index: number }) {
       className="block bg-gray-50 border border-gray-200 text-ink rounded-xl p-4 shadow-sm hover:shadow-md transition-shadow"
     >
       <p className="text-[10px] text-muted font-bold tracking-wider">
-        Aimachi iOS アプリ
+        まちあい iOS アプリ
       </p>
       <p className="text-base font-extrabold mt-1 leading-snug text-ink">
         集合場所探しを、もっとラクに

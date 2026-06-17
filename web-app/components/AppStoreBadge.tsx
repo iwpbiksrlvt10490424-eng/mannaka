@@ -35,7 +35,7 @@ export default function AppStoreBadge({
       rel="noopener noreferrer"
       className={`inline-flex items-center gap-2.5 px-4 rounded-xl transition-colors ${bg} ${fg} ${className}`}
       style={{ height: dimensions.height }}
-      aria-label="App Store で Aimachi をダウンロード"
+      aria-label="App Store で まちあい をダウンロード"
     >
       <svg
         width={dimensions.iconSize}

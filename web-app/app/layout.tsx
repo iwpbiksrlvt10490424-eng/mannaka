@@ -10,13 +10,15 @@ const GA_ID = process.env.NEXT_PUBLIC_GA_ID;
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: 'Aimachi — みんなの中間地点で食事のお店を探す',
-    template: '%s | Aimachi',
+    default: 'まちあい — 中間地点で待ち合わせ・集合場所とお店探し',
+    template: '%s | まちあい',
   },
   description:
     '出発駅を入力するだけで、みんなが集まりやすい「中間地点の駅」とその周辺のおすすめ食事のお店を提案します。幹事も参加者も、移動時間が公平な集合場所をすぐ決められます。',
   keywords: [
     '中間地点',
+    '待ち合わせ',
+    '待ち合わせ場所',
     '集合場所',
     'みんなの真ん中',
     '幹事',
@@ -27,20 +29,20 @@ export const metadata: Metadata = {
     '駅 中間',
     '集まりやすい駅',
   ],
-  authors: [{ name: 'Aimachi' }],
-  applicationName: 'Aimachi',
+  authors: [{ name: 'まちあい' }],
+  applicationName: 'まちあい',
   openGraph: {
     type: 'website',
     locale: 'ja_JP',
     url: SITE_URL,
-    siteName: 'Aimachi',
-    title: 'Aimachi — みんなの中間地点で食事のお店を探す',
+    siteName: 'まちあい',
+    title: 'まちあい — 中間地点で待ち合わせ・集合場所とお店探し',
     description:
       '出発駅を入力するだけで、みんなが集まりやすい中間地点の駅と周辺の食事のお店を提案。',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Aimachi — みんなの中間地点で食事のお店を探す',
+    title: 'まちあい — 中間地点で待ち合わせ・集合場所とお店探し',
     description:
       '出発駅を入力するだけで、みんなが集まりやすい中間地点の駅と周辺の食事のお店を提案。',
   },
@@ -55,7 +57,7 @@ export const metadata: Metadata = {
   },
   // iOS Safari の Smart App Banner（App Store 公開済みなので有効）
   appleWebApp: {
-    title: 'Aimachi',
+    title: 'まちあい',
     capable: true,
   },
 };
@@ -78,7 +80,7 @@ export default function RootLayout({
     '@graph': [
       {
         '@type': 'WebApplication',
-        name: 'Aimachi',
+        name: 'まちあい',
         url: SITE_URL,
         description:
           '出発駅を入力するだけで中間地点の駅と周辺の食事のお店を提案する Web アプリ',
@@ -93,7 +95,7 @@ export default function RootLayout({
       },
       {
         '@type': 'MobileApplication',
-        name: 'Aimachi',
+        name: 'まちあい',
         operatingSystem: 'iOS',
         applicationCategory: 'FoodApplication',
         offers: {

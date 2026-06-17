@@ -4,7 +4,7 @@ import type { Metadata } from 'next';
 export const metadata: Metadata = {
   title: '利用規約',
   description:
-    'Aimachi（Web 版・iOS アプリ）の利用規約。サービス利用にあたっての禁止事項、免責事項、著作権について。',
+    'まちあい（Web 版・iOS アプリ）の利用規約。サービス利用にあたっての禁止事項、免責事項、著作権について。',
 };
 
 export default function TermsPage() {
@@ -25,7 +25,7 @@ export default function TermsPage() {
 
         <Section title="第 1 条（適用）">
           <p>
-            本規約は、Aimachi（Web 版および iOS アプリ、以下「本サービス」）の利用条件を定めるものです。ユーザーは本サービスを利用することにより、本規約に同意したものとみなされます。
+            本規約は、まちあい（Web 版および iOS アプリ、以下「本サービス」）の利用条件を定めるものです。ユーザーは本サービスを利用することにより、本規約に同意したものとみなされます。
           </p>
         </Section>
 

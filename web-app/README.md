@@ -1,6 +1,6 @@
-# まちあい Web
+# あいまち Web
 
-まちあい の Web 版（Next.js 14 App Router）。
+あいまち の Web 版（Next.js 14 App Router）。
 **中間地点 + 食事のお店検索を SEO 流入経路として展開**するための実装。
 
 ## アーキテクチャ

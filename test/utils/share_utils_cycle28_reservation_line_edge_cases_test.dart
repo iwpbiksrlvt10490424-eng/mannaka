@@ -63,7 +63,7 @@ void main() {
           '\n'
           '📍 テスト店\n'
           '\n'
-          'まちあい で予約しました\n'
+          'あいまち で予約しました\n'
           'https://apps.apple.com/jp/app/aimachi/id6761008332';
 
       expect(
@@ -100,7 +100,7 @@ void main() {
           '📍 テスト店\n'
           'イタリアン\n'
           '\n'
-          'まちあい で予約しました\n'
+          'あいまち で予約しました\n'
           'https://apps.apple.com/jp/app/aimachi/id6761008332';
 
       expect(
@@ -137,7 +137,7 @@ void main() {
           '📍 テスト店\n'
           '渋谷駅\n'
           '\n'
-          'まちあい で予約しました\n'
+          'あいまち で予約しました\n'
           'https://apps.apple.com/jp/app/aimachi/id6761008332';
 
       expect(
@@ -168,7 +168,7 @@ void main() {
           '📍 テスト店\n'
           '徒歩5分\n'
           '\n'
-          'まちあい で予約しました\n'
+          'あいまち で予約しました\n'
           'https://apps.apple.com/jp/app/aimachi/id6761008332';
 
       expect(
@@ -199,7 +199,7 @@ void main() {
           '📍 テスト店\n'
           '渋谷駅から徒歩5分\n'
           '\n'
-          'まちあい で予約しました\n'
+          'あいまち で予約しました\n'
           'https://apps.apple.com/jp/app/aimachi/id6761008332';
 
       expect(
@@ -289,7 +289,7 @@ void main() {
           '\n'
           '🗓 4/30\n'
           '\n'
-          'まちあい で予約しました\n'
+          'あいまち で予約しました\n'
           'https://apps.apple.com/jp/app/aimachi/id6761008332';
 
       expect(
@@ -320,7 +320,7 @@ void main() {
           '\n'
           '🗓 19:30\n'
           '\n'
-          'まちあい で予約しました\n'
+          'あいまち で予約しました\n'
           'https://apps.apple.com/jp/app/aimachi/id6761008332';
 
       expect(
@@ -351,7 +351,7 @@ void main() {
           '\n'
           '🗓 4/30 19:30\n'
           '\n'
-          'まちあい で予約しました\n'
+          'あいまち で予約しました\n'
           'https://apps.apple.com/jp/app/aimachi/id6761008332';
 
       expect(
@@ -535,7 +535,7 @@ void main() {
           '\n'
           'https://maps.google.com/maps?q=35.658,139.7016\n'
           '\n'
-          'まちあい で予約しました\n'
+          'あいまち で予約しました\n'
           'https://apps.apple.com/jp/app/aimachi/id6761008332';
 
       expect(
@@ -612,7 +612,7 @@ void main() {
           '\n'
           'https://maps.google.com/maps?q=35.658,139.7016\n'
           '\n'
-          'まちあい で予約しました\n'
+          'あいまち で予約しました\n'
           'https://apps.apple.com/jp/app/aimachi/id6761008332';
 
       expect(

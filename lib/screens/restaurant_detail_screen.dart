@@ -654,7 +654,7 @@ class _LineShareSheet extends StatelessWidget {
         ? r.stationName
         : (r.lat != null && r.lng != null ? _nearestStationName(r.lat!, r.lng!) : '');
 
-    // 「まちあいで予約しました」+ 集合日時 + チーム + 地図リンクを 1 本のテキストに。
+    // 「あいまちで予約しました」+ 集合日時 + チーム + 地図リンクを 1 本のテキストに。
     // 送信者の生 GPS は含めない（プライバシー）— 店舗座標のみ。
     final text = ShareUtils.buildReservationLineText(
       restaurantName: r.name,

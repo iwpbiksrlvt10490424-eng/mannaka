@@ -5,7 +5,6 @@ import '../data/station_data.dart';
 import '../data/all_stations_data.dart';
 import '../data/station_furigana.dart';
 import '../data/transit_graph_data.dart';
-import '../providers/favorites_provider.dart';
 import '../services/station_search_service.dart';
 import '../theme/app_theme.dart';
 
@@ -28,18 +27,16 @@ class SelectedStation {
 /// 設計のポイント:
 /// - ほぼフルスキャン（高さ ~96%）で集中して入力できる
 /// - 検索バーは大型・autofocus・クリアボタン
-/// - 検索未入力時は「お気に入り」+ 50音クイックフィルタ + 全駅一覧
+/// - 検索未入力時は 50音クイックフィルタ + 全駅一覧
 /// - 駅行は「駅名（大） + ふりがな（小・グレー）」を左、路線サブテキストを右下
 /// - 単一選択（タップ即決定）なので「確定」ボタンは置かない
 class StationSearchSheet extends StatefulWidget {
   const StationSearchSheet({
     super.key,
     this.currentIndex,
-    required this.favorites,
   });
 
   final int? currentIndex;
-  final List<FavoriteStation> favorites;
 
   @override
   State<StationSearchSheet> createState() => _StationSearchSheetState();
@@ -322,81 +319,6 @@ class _StationSearchSheetState extends State<StationSearchSheet> {
               ),
             ),
           ),
-
-          // ─── お気に入り駅チップ（検索未入力時のみ） ────────────────
-          if (widget.favorites.isNotEmpty && !hasQuery) ...[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-              child: Row(
-                children: [
-                  const Icon(Icons.star_rounded,
-                      size: 14, color: AppColors.primary),
-                  const SizedBox(width: 4),
-                  Text(
-                    'よく使う駅',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.grey.shade600,
-                      letterSpacing: 0.5,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            SizedBox(
-              height: 38,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                itemCount: widget.favorites.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 8),
-                itemBuilder: (_, i) {
-                  final f = widget.favorites[i];
-                  return GestureDetector(
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      final (lat, lng) = kStationLatLng[f.stationIndex];
-                      Navigator.pop(
-                        context,
-                        SelectedStation(
-                          name: f.stationName,
-                          lat: lat,
-                          lng: lng,
-                          kIndex: f.stationIndex,
-                        ),
-                      );
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: AppColors.primaryLight,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: AppColors.primaryBorder),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.train_rounded,
-                              size: 14, color: AppColors.primary),
-                          const SizedBox(width: 5),
-                          Text(
-                            f.stationName,
-                            style: const TextStyle(
-                              color: AppColors.primary,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-            const SizedBox(height: 8),
-          ],
 
           // ─── 50音クイックフィルタ（検索未入力時のみ） ──────────────
           if (!hasQuery) ...[

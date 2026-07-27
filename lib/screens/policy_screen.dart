@@ -18,7 +18,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
       body: const SingleChildScrollView(
         padding: EdgeInsets.all(20),
         child: _PolicyContent(
-          header: 'まちあい プライバシーポリシー\n制定日：2024年4月1日\n最終改定日：2026年6月17日',
+          header: 'あいまち プライバシーポリシー\n制定日：2024年4月1日\n最終改定日：2026年6月17日',
           sections: [
             _PolicySection(
               title: '第1条（個人情報の定義）',
@@ -107,7 +107,6 @@ class PrivacyPolicyScreen extends StatelessWidget {
                   'ユーザーは、当アプリが保有する自己の個人情報について、以下の方法により確認・削除できます。\n\n'
                   '・プロフィール情報：マイページ画面から編集・削除が可能です\n'
                   '・検索履歴・飲食記録：履歴画面から削除が可能です\n'
-                  '・お気に入り駅：マイページ > お気に入りの駅から削除が可能です\n'
                   '・全データ削除：アプリをアンインストールすることで端末内の全データが削除されます\n\n'
                   '上記以外の開示・訂正等のご要望は、第8条に記載のお問い合わせ窓口までご連絡ください。当アプリは法令の定める期間内に対応します。',
             ),
@@ -153,12 +152,12 @@ class TermsScreen extends StatelessWidget {
       body: const SingleChildScrollView(
         padding: EdgeInsets.all(20),
         child: _PolicyContent(
-          header: 'まちあい 利用規約\n制定日：2024年4月1日\n最終改定日：2026年6月17日',
+          header: 'あいまち 利用規約\n制定日：2024年4月1日\n最終改定日：2026年6月17日',
           sections: [
             _PolicySection(
               title: '第1条（本規約の適用）',
               content:
-                  '本利用規約（以下「本規約」）は、まちあい（以下「当アプリ」）が提供するサービス（以下「本サービス」）の利用条件を定めるものです。ユーザーは本サービスを利用することにより、本規約に同意したものとみなします。なお、ユーザーが未成年者の場合は、保護者の同意を得た上でご利用ください。',
+                  '本利用規約（以下「本規約」）は、あいまち（以下「当アプリ」）が提供するサービス（以下「本サービス」）の利用条件を定めるものです。ユーザーは本サービスを利用することにより、本規約に同意したものとみなします。なお、ユーザーが未成年者の場合は、保護者の同意を得た上でご利用ください。',
             ),
             _PolicySection(
               title: '第2条（サービスの内容）',

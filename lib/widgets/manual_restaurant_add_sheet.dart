@@ -4,8 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/reserved_restaurant.dart';
 import '../models/visited_restaurant.dart';
-import '../models/saved_group.dart';
-import '../providers/group_provider.dart';
 import '../providers/reserved_restaurants_provider.dart';
 import '../providers/visited_restaurants_provider.dart';
 import '../theme/app_theme.dart';
@@ -14,7 +12,7 @@ import 'station_search_sheet.dart';
 /// 予約済み / 行ったお店に手動でお店を追加するボトムシート。
 /// 理由: Hotpepper に載っていないお店（個人店・新店）を記録できるように。
 /// 住所や駅は後から編集で追えるため、最小入力として
-/// 店名・ジャンル・グループ（任意）のみにする。
+/// 店名・ジャンル・最寄り駅（任意）のみにする。
 enum AddTarget { reserved, visited }
 
 class ManualRestaurantAddSheet extends ConsumerStatefulWidget {
@@ -35,7 +33,6 @@ class _ManualRestaurantAddSheetState
   late AddTarget _target;
   final _nameCtrl = TextEditingController();
   String _category = 'その他';
-  final Set<String> _selectedGroupIds = {};
   /// 任意入力の最寄り駅。StationSearchSheet で選択した駅名を保持。
   String? _nearestStation;
 
@@ -66,20 +63,12 @@ class _ManualRestaurantAddSheetState
       isScrollControlled: true,
       builder: (_) => const StationSearchSheet(
         currentIndex: null,
-        favorites: [],
       ),
     );
     if (!mounted) return;
     if (result != null) {
       setState(() => _nearestStation = result.name);
     }
-  }
-
-  List<String> _groupNamesFromSelection(List<SavedGroup> all) {
-    return all
-        .where((g) => _selectedGroupIds.contains(g.id))
-        .map((g) => g.name)
-        .toList();
   }
 
   void _save() {
@@ -93,7 +82,6 @@ class _ManualRestaurantAddSheetState
     }
     HapticFeedback.mediumImpact();
     final id = 'manual_${DateTime.now().millisecondsSinceEpoch}';
-    final groups = _groupNamesFromSelection(ref.read(groupProvider));
 
     final station = _nearestStation ?? '';
 
@@ -104,7 +92,7 @@ class _ManualRestaurantAddSheetState
               restaurantName: name,
               category: _category,
               reservedAt: DateTime.now(),
-              groupNames: groups,
+              groupNames: const [],
               nearestStation: station,
             ),
           );
@@ -115,7 +103,7 @@ class _ManualRestaurantAddSheetState
               restaurantName: name,
               category: _category,
               visitedAt: DateTime.now(),
-              groupNames: groups,
+              groupNames: const [],
               nearestStation: station,
             ),
           );
@@ -134,7 +122,6 @@ class _ManualRestaurantAddSheetState
   @override
   Widget build(BuildContext context) {
     final viewInsets = MediaQuery.of(context).viewInsets;
-    final groups = ref.watch(groupProvider);
 
     return Padding(
       padding: EdgeInsets.fromLTRB(20, 12, 20, viewInsets.bottom + 20),
@@ -258,80 +245,6 @@ class _ManualRestaurantAddSheetState
                 ),
               ),
             ),
-            const SizedBox(height: 14),
-            if (groups.isEmpty)
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: AppColors.background,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  'グループは未登録です。探す画面で検索履歴からグループ保存ができます。',
-                  style: TextStyle(
-                      fontSize: 12, color: AppColors.textSecondary),
-                ),
-              )
-            else ...[
-              const Text('グループ（任意・複数選択可）',
-                  style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textSecondary)),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: groups.map((g) {
-                  final selected = _selectedGroupIds.contains(g.id);
-                  return GestureDetector(
-                    onTap: () => setState(() {
-                      if (selected) {
-                        _selectedGroupIds.remove(g.id);
-                      } else {
-                        _selectedGroupIds.add(g.id);
-                      }
-                    }),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 150),
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: selected
-                            ? AppColors.primary
-                            : AppColors.background,
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(
-                          color: selected
-                              ? AppColors.primary
-                              : AppColors.divider,
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (selected) ...[
-                            const Icon(Icons.check,
-                                size: 14, color: Colors.white),
-                            const SizedBox(width: 4),
-                          ],
-                          Text(
-                            g.name,
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: selected
-                                  ? Colors.white
-                                  : AppColors.textSecondary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                }).toList(),
-              ),
-            ],
             const SizedBox(height: 18),
             SizedBox(
               height: 50,

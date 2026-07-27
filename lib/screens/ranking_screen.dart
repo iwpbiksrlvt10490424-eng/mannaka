@@ -36,7 +36,7 @@ class RankingScreen extends ConsumerWidget {
             flexibleSpace: FlexibleSpaceBar(
               titlePadding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
               title: const Text(
-                'まちあい指数ランキング',
+                'あいまち指数ランキング',
                 style: TextStyle(
                   color: AppColors.textPrimary,
                   fontSize: 20,
@@ -95,7 +95,7 @@ class _RankingContent extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: Text(
-            'まちあいユーザーが最もよく集まった駅ランキング。人気エリアでお店を探してみよう！',
+            'あいまちユーザーが最もよく集まった駅ランキング。人気エリアでお店を探してみよう！',
             style: TextStyle(
               fontSize: 13,
               color: Colors.grey.shade600,
@@ -105,7 +105,7 @@ class _RankingContent extends StatelessWidget {
         ),
         const SizedBox(height: 12),
 
-        // まちあい指数の説明バナー
+        // あいまち指数の説明バナー
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: Container(
@@ -119,7 +119,7 @@ class _RankingContent extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '「まちあい指数」について',
+                  '「あいまち指数」について',
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
@@ -128,7 +128,7 @@ class _RankingContent extends StatelessWidget {
                 ),
                 SizedBox(height: 4),
                 Text(
-                  '全員の移動時間バランスが最も良かった駅の選ばれた回数です。\nこのランキングはまちあい全ユーザーの検索データに基づいています。',
+                  '全員の移動時間バランスが最も良かった駅の選ばれた回数です。\nこのランキングはあいまち全ユーザーの検索データに基づいています。',
                   style: TextStyle(
                     fontSize: 12,
                     color: AppColors.textSecondary,
@@ -407,7 +407,7 @@ class _ShareCardButtonState extends State<_ShareCardButton> {
 
       await Share.shareXFiles(
         [xFile],
-        text: 'まちあい指数ランキング🏆\nみんなの集合場所といえば${widget.entries.isNotEmpty ? widget.entries.first.stationName : ''}！\n#まちあい #集合場所',
+        text: 'あいまち指数ランキング🏆\nみんなの集合場所といえば${widget.entries.isNotEmpty ? widget.entries.first.stationName : ''}！\n#あいまち #集合場所',
         sharePositionOrigin: origin,
       );
     } catch (e) {
@@ -504,7 +504,7 @@ class _ShareCard extends StatelessWidget {
                   color: Color(0xFFFFD700), size: 24),
               const SizedBox(width: 8),
               const Text(
-                'まちあい指数ランキング',
+                'あいまち指数ランキング',
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w800,
@@ -599,7 +599,7 @@ class _ShareCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: const Text(
-                  'まちあい - 集合場所を決めるアプリ',
+                  'あいまち - 集合場所を決めるアプリ',
                   style: TextStyle(
                     fontSize: 11,
                     color: Colors.white,

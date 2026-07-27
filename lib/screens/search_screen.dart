@@ -6,10 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/participant.dart';
 import '../providers/search_provider.dart';
-import '../providers/group_provider.dart';
 import '../providers/nav_provider.dart';
-import '../data/station_data.dart';
-import '../providers/favorites_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/station_search_sheet.dart';
 import '../widgets/coachmark_overlay.dart';
@@ -204,7 +201,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                   index: e.key,
                   showDivider: false,
                   canRemove: state.participants.length > 1,
-                  onStationTap: () => _pickStation(p.id, isFirst: e.key == 0),
+                  onStationTap: () => _pickStation(p.id),
                   onStationClear: () => notifier.clearStation(p.id),
                   onNameChanged: (n) =>
                       notifier.updateParticipantName(p.id, n),
@@ -275,41 +272,6 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             ],
           ),
 
-          // ─── グループ保存・読み込み（控えめなテキストリンク） ────────────
-          // 原則1（ジャーニー）・原則2（即店）: 初回ユーザーの主動線は「駅入力→検索」。
-          // 保存系はサブ機能なので、太枠ボタンで主動線と等価に見せず、
-          // 小さなテキストリンクで脇に置く。
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                _SubtleLink(
-                  icon: Icons.group_add_rounded,
-                  label: 'このメンバーを保存',
-                  onTap: () {
-                    HapticFeedback.lightImpact();
-                    _showSaveGroupDialog();
-                  },
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  child: Text('・',
-                      style: TextStyle(
-                          fontSize: 12, color: Colors.grey.shade400)),
-                ),
-                _SubtleLink(
-                  icon: Icons.groups_rounded,
-                  label: '保存グループから読み込み',
-                  onTap: () {
-                    HapticFeedback.lightImpact();
-                    _showSavedGroupsSheet();
-                  },
-                ),
-              ],
-            ),
-          ),
-
           const SizedBox(height: 12),
 
           // ─── 駅未入力ガイド（原則3 アフォーダンス・原則4 断言） ────────────
@@ -347,9 +309,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           if (located < 1) const SizedBox(height: 8),
 
           // ─── 好みを選ぼう（駅が 1 人以上入力されるまでロック）─────────
-          // 初期表示は「お店の条件」（ジャンル / 予算）だけ。
-          // 日程・誰と・集合場所の選び方・こだわり・シーンは「詳細条件」として
-          // 折りたたみ。UX critique: 「最初から完璧な条件を入れたいわけではない」。
+          // 初期表示は「集合場所の選び方」だけに絞ってシンプルに。
+          // ジャンル・予算・日程・誰と・こだわり・シーンはすべて「詳細条件」に
+          // 畳む。UX critique: 「最初から完璧な条件を入れたいわけではない」。
           IgnorePointer(
             ignoring: located < 1,
             child: AnimatedOpacity(
@@ -358,27 +320,11 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               child: Column(
                 children: [
                   // ─── 集合場所の選び方（必須・最上段に固定表示） ─────
-                  // 必須項目なので折りたたみ内に隠さず、ジャンル/予算より
-                  // 先に出して選択を促す。
+                  // 必須項目なので折りたたみ内に隠さず、詳細条件より先に出す。
                   const SizedBox(height: 8),
                   _MeetingPreferenceToggle(
                     preferMajor: state.preferMajorStations,
                     onChanged: notifier.setPreferMajorStations,
-                  ),
-
-                  // ─── ご飯ジャンル（Primary 表示） ─────────────────────
-                  const SizedBox(height: 8),
-                  _FoodCategoryChips(
-                    selected: state.restaurantCategories,
-                    onSelect: (cat) => notifier.toggleRestaurantCategory(cat),
-                  ),
-
-                  // ─── 予算（Primary 表示） ────────────────────────────
-                  const SizedBox(height: 8),
-                  _BudgetChips(
-                    selected: state.maxBudget,
-                    onSelect: (budget) => notifier.setMaxBudget(
-                        budget == state.maxBudget ? 0 : budget),
                   ),
 
                   // ─── 詳細条件（折りたたみ） ───────────────────────────
@@ -415,7 +361,24 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                         ],
                       ),
                       children: [
+                        // ─── ご飯ジャンル ─────────────────────────────
+                        const SizedBox(height: 4),
+                        _FoodCategoryChips(
+                          selected: state.restaurantCategories,
+                          onSelect: (cat) =>
+                              notifier.toggleRestaurantCategory(cat),
+                        ),
+
+                        // ─── 予算 ────────────────────────────────────
+                        const SizedBox(height: 8),
+                        _BudgetChips(
+                          selected: state.maxBudget,
+                          onSelect: (budget) => notifier.setMaxBudget(
+                              budget == state.maxBudget ? 0 : budget),
+                        ),
+
                         // ─── 日程・時間帯 ─────────────────────────────
+                        const SizedBox(height: 8),
                         Container(
                           color: AppColors.surface,
                           child: Column(
@@ -487,51 +450,6 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     );
   }
 
-  void _showSaveGroupDialog() {
-    final participants = ref.read(searchProvider).participants;
-    if (participants.isEmpty) return;
-
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => _SaveGroupDialog(
-        participants: participants.map((p) => p.name).toList(),
-        onSave: (name, names) async {
-          final stations = participants.map((p) => p.stationName).toList();
-          final indices = participants.map((p) => p.stationIndex).toList();
-          // v1.0.7+ で lat/lng も保存。kAllTokyoStations の駅を選んだ場合、
-          // stationIndex は最寄り kStations の代理値が入るため、復元時は
-          // 代理値ではなく実座標を優先する必要がある。
-          final lats = participants.map((p) => p.lat).toList();
-          final lngs = participants.map((p) => p.lng).toList();
-          await ref.read(groupProvider.notifier).add(
-            name, names,
-            memberStations: stations,
-            memberStationIndices: indices,
-            memberStationLats: lats,
-            memberStationLngs: lngs,
-          );
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text('「$name」を保存しました'),
-                behavior: SnackBarBehavior.floating,
-              ),
-            );
-          }
-        },
-      ),
-    );
-  }
-
-  void _showSavedGroupsSheet() {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (_) => const _SavedGroupsSheet(),
-    );
-  }
-
   void _showTimeSlotSheet() {
     HapticFeedback.lightImpact();
     showModalBottomSheet(
@@ -555,10 +473,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     );
   }
 
-  void _pickStation(String participantId, {bool isFirst = false}) async {
+  void _pickStation(String participantId) async {
     HapticFeedback.lightImpact();
-    // よく使う駅は自分（先頭参加者）にのみ表示
-    final favorites = isFirst ? ref.read(favoritesProvider) : const <FavoriteStation>[];
     final currentStation = ref
         .read(searchProvider)
         .participants
@@ -571,7 +487,6 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       isScrollControlled: true,
       builder: (_) => StationSearchSheet(
         currentIndex: currentStation,
-        favorites: favorites,
       ),
     );
 
@@ -582,11 +497,6 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         ref
             .read(searchProvider.notifier)
             .setStation(participantId, result.kIndex!, result.name);
-        ref.read(favoritesProvider.notifier).add(FavoriteStation(
-              stationIndex: result.kIndex!,
-              stationName: result.name,
-              emoji: kStationEmojis[result.kIndex!],
-            ));
       } else {
         // kStations に含まれない駅（小さな駅など）
         ref
@@ -889,53 +799,6 @@ class _ParticipantRowState extends State<_ParticipantRow> {
 }
 
 // 削除済: _ParticipantTwoRow（リッチカード化で不要になった）
-
-// ─── サブ機能用の控えめなテキストリンク ─────────────────────────────────────
-// 原則1（ジャーニー）: 主動線でないアクションは大きいボタンで主動線と並べず、
-// テキストリンクで脇に置くことで認知負荷を下げる。
-class _SubtleLink extends StatelessWidget {
-  const _SubtleLink({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: label,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(6),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 14, color: AppColors.textSecondary),
-              const SizedBox(width: 4),
-              Text(
-                label,
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textSecondary,
-                  decoration: TextDecoration.underline,
-                  decorationColor: AppColors.textTertiary,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 // ─── 検索ボタン ───────────────────────────────────────────────────────────────
 
 class _SearchButton extends ConsumerWidget {
@@ -1078,212 +941,6 @@ class _SearchButton extends ConsumerWidget {
     );
   }
 }
-
-// ─── 駅選択シート ─────────────────────────────────────────────────────────────
-
-// ─── 保存済みグループ一覧シート ────────────────────────────────────────────────
-
-class _SavedGroupsSheet extends ConsumerWidget {
-  const _SavedGroupsSheet();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final groups = ref.watch(groupProvider);
-
-    return Container(
-      height: MediaQuery.of(context).size.height * 0.55,
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      child: Column(
-        children: [
-          const SizedBox(height: 8),
-          Container(
-            width: 36,
-            height: 4,
-            decoration: BoxDecoration(
-              color: Colors.grey.shade300,
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-          const SizedBox(height: 14),
-          const Text(
-            '保存済みグループ',
-            style: TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
-            ),
-          ),
-          const SizedBox(height: 12),
-          Expanded(
-            child: groups.isEmpty
-                ? const Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(32),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.groups_rounded,
-                              size: 48, color: AppColors.textTertiary),
-                          SizedBox(height: 12),
-                          Text(
-                            'まだ保存したグループがありません',
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w500,
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-                          SizedBox(height: 4),
-                          Text(
-                            'よく集まるメンバーを保存しておくと\n次回からすぐ使えます',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: AppColors.textTertiary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  )
-                : ListView.separated(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 16, vertical: 8),
-                    itemCount: groups.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 8),
-                    itemBuilder: (_, i) {
-                      final group = groups[i];
-                      return GestureDetector(
-                        onTap: () {
-                          HapticFeedback.lightImpact();
-                          ref
-                              .read(searchProvider.notifier)
-                              .setParticipantsFromHistory(
-                                group.memberNames,
-                                stations: group.memberStations,
-                                stationIndices: group.memberStationIndices,
-                                lats: group.memberStationLats,
-                                lngs: group.memberStationLngs,
-                              );
-                          Navigator.pop(context);
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content:
-                                  Text('「${group.name}」を読み込みました'),
-                              behavior: SnackBarBehavior.floating,
-                            ),
-                          );
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: AppColors.surface,
-                            borderRadius: BorderRadius.circular(12),
-                            boxShadow: [
-                              BoxShadow(
-                                color:
-                                    Colors.black.withValues(alpha: 0.06),
-                                blurRadius: 8,
-                                offset: const Offset(0, 2),
-                              ),
-                            ],
-                          ),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 40,
-                                height: 40,
-                                decoration: BoxDecoration(
-                                  color: AppColors.primaryLight,
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: const Center(
-                                  child: Icon(Icons.groups_rounded,
-                                      size: 20,
-                                      color: AppColors.primary),
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      group.name,
-                                      style: const TextStyle(
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.w600,
-                                        color: AppColors.textPrimary,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Wrap(
-                                      spacing: 6,
-                                      runSpacing: 4,
-                                      children: group.memberNames
-                                          .map(
-                                            (name) => Container(
-                                              padding:
-                                                  const EdgeInsets
-                                                      .symmetric(
-                                                      horizontal: 10,
-                                                      vertical: 4),
-                                              decoration: BoxDecoration(
-                                                borderRadius:
-                                                    BorderRadius.circular(
-                                                        22),
-                                                border: Border.all(
-                                                    color: AppColors
-                                                        .divider),
-                                              ),
-                                              child: Text(
-                                                name,
-                                                style: const TextStyle(
-                                                  fontSize: 12,
-                                                  fontWeight:
-                                                      FontWeight.w400,
-                                                  color: AppColors
-                                                      .textSecondary,
-                                                ),
-                                              ),
-                                            ),
-                                          )
-                                          .toList(),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              GestureDetector(
-                                onTap: () {
-                                  HapticFeedback.lightImpact();
-                                  ref
-                                      .read(groupProvider.notifier)
-                                      .remove(group.id);
-                                },
-                                child: const Padding(
-                                  padding: EdgeInsets.all(4),
-                                  child: Icon(Icons.delete_outline_rounded,
-                                      size: 20,
-                                      color: AppColors.textTertiary),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 
 // ─── 日時選択チップ ────────────────────────────────────────────────────────────
 
@@ -2184,94 +1841,6 @@ class _NameEditSheetState extends State<_NameEditSheet> {
     );
   }
 }
-
-class _SaveGroupDialog extends StatefulWidget {
-  final List<String> participants;
-  final Future<void> Function(String name, List<String> names) onSave;
-
-  const _SaveGroupDialog({required this.participants, required this.onSave});
-
-  @override
-  State<_SaveGroupDialog> createState() => _SaveGroupDialogState();
-}
-
-class _SaveGroupDialogState extends State<_SaveGroupDialog> {
-  final _controller = TextEditingController();
-  bool _saving = false;
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text(
-        'グループを保存',
-        style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
-      ),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'メンバー: ${widget.participants.join(', ')}',
-            style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
-          ),
-          const SizedBox(height: 14),
-          TextField(
-            controller: _controller,
-            autofocus: true,
-            decoration: const InputDecoration(
-              hintText: '例: 金曜の飲み仲間 / 大学の友達',
-              labelText: 'グループ名',
-            ),
-          ),
-        ],
-      ),
-      actions: [
-        TextButton(
-          onPressed: _saving ? null : () => Navigator.pop(context),
-          child: const Text('キャンセル'),
-        ),
-        TextButton(
-          onPressed: _saving
-              ? null
-              : () async {
-                  final name = _controller.text.trim();
-                  if (name.isEmpty) return;
-                  final nav = Navigator.of(context);
-                  final messenger = ScaffoldMessenger.of(context);
-                  setState(() => _saving = true);
-                  try {
-                    await widget.onSave(name, widget.participants);
-                    if (mounted) nav.pop();
-                  } catch (_) {
-                    if (mounted) {
-                      setState(() => _saving = false);
-                      messenger.showSnackBar(
-                        const SnackBar(
-                          content: Text('保存に失敗しました。もう一度お試しください。'),
-                          behavior: SnackBarBehavior.floating,
-                        ),
-                      );
-                    }
-                  }
-                },
-          child: _saving
-              ? const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2))
-              : const Text('保存'),
-        ),
-      ],
-    );
-  }
-}
-
 /// 集合場所の選び方（まんなか重視 / 主要駅重視）の切替トグル。
 /// 縦並び・絵文字なし・各選択肢の下に短い説明を添える。
 class _MeetingPreferenceToggle extends StatelessWidget {

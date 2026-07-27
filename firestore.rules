@@ -89,12 +89,13 @@ service cloud.firestore {
       allow delete: if request.auth != null
           && request.auth.uid == resource.data.ownerUid;
     }
-    // 飲食店検索結果のキャッシュ（公開情報）
+    // 旧 飲食店検索キャッシュ（死蔵）。クライアント・Functions とも v3 へ移行済みで
+    // 裸 restaurant_cache 参照は 0 件。旧 Photo URL 公開（課金経路）と無検証 write を
+    // 残さないため if false 閉塞（撤去せず温存し、閉塞の意図を rules 上で明示）。
     match /restaurant_cache/{document=**} {
-      allow read: if true;
-      allow write: if request.auth != null;
+      allow read, write: if false;
     }
-    // 飲食店検索結果のキャッシュ v2（公開情報、service/Functions のリネーム先）
+    // 飲食店検索結果のキャッシュ v3（公開情報、service/Functions のリネーム先）
     // write は top-level キー形状 + 型を固定し、想定外フィールド注入と
     // restaurants への list 以外の書込（reader のパース破壊）を遮断する。
     match /restaurant_cache_v3/{document=**} {
@@ -117,26 +118,47 @@ service cloud.firestore {
       allow delete: if false;
     }
     // 集計データ（まんなか指数ランキング・時間帯需要等）
-    // 読み取りは公開（ランキング表示用）、書き込みは認証済みユーザー
+    // 読み取りは公開（ランキング表示用）、書き込みは認証済みユーザー。
+    // write は top-level キー形状を正規 writer（analytics_service.dart）の set
+    // ペイロードに固定し、集計カウンタ・updated_at を型固定する。read が公開なので
+    // 想定外フィールド注入やカウンタへの非数値混入が全クライアントのランキングを
+    // 汚染するのを rules 単独で遮断する（restaurant_cache_v3 と同パターン）。
+    // area は String? で null 書き込みが正規（logReservationTap /
+    // logRestaurantDecided）なので hasOnly に含めるのみで型固定しない。
     match /station_counts/{document=**} {
       allow read: if true;
-      allow write: if request.auth != null;
+      allow write: if request.auth != null
+          && request.resource.data.keys().hasOnly(['station_name', 'station_index', 'count', 'updated_at'])
+          && request.resource.data.count is int
+          && request.resource.data.updated_at is timestamp;
     }
     match /station_demand/{document=**} {
       allow read: if true;
-      allow write: if request.auth != null;
+      allow write: if request.auth != null
+          && request.resource.data.keys().hasOnly(['station_name', 'time_slot', 'day_of_week', 'count', 'updated_at'])
+          && request.resource.data.count is int
+          && request.resource.data.updated_at is timestamp;
     }
     match /category_demand/{document=**} {
       allow read: if true;
-      allow write: if request.auth != null;
+      allow write: if request.auth != null
+          && request.resource.data.keys().hasOnly(['category', 'click_count', 'updated_at'])
+          && request.resource.data.click_count is int
+          && request.resource.data.updated_at is timestamp;
     }
     match /reservation_leads/{document=**} {
       allow read: if true;
-      allow write: if request.auth != null;
+      allow write: if request.auth != null
+          && request.resource.data.keys().hasOnly(['restaurant_name', 'category', 'area', 'lead_count', 'updated_at'])
+          && request.resource.data.lead_count is int
+          && request.resource.data.updated_at is timestamp;
     }
     match /decided_restaurants/{document=**} {
       allow read: if true;
-      allow write: if request.auth != null;
+      allow write: if request.auth != null
+          && request.resource.data.keys().hasOnly(['restaurant_name', 'category', 'area', 'decided_count', 'updated_at'])
+          && request.resource.data.decided_count is int
+          && request.resource.data.updated_at is timestamp;
     }
     // 個別行動ログ（書き込みのみ、読みは Admin SDK 経由）
     // create のみ許可、read/update/delete はクライアントからは不可

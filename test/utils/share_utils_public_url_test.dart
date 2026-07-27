@@ -12,7 +12,7 @@ void main() {
       // _appStoreUrl が private のままだとコンパイルエラーで Red
       final url = ShareUtils.appStoreUrl;
       expect(url, contains('apps.apple.com/jp/app/aimachi'),
-          reason: 'appStoreUrl は App Store の まちあい ページ URL であるべき');
+          reason: 'appStoreUrl は App Store の あいまち ページ URL であるべき');
     });
 
     test('appStoreUrl が https で始まるとき', () {

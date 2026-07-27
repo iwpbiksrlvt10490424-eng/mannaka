@@ -1,15 +1,15 @@
 // v1.0.9 文面リフレッシュ後の cycle24 後継テスト。
 //
-// 旧 lineDownloadCta = 'あなたもまちあい（無料）で同じ条件のお店を探してみましょう👇'
+// 旧 lineDownloadCta = 'あなたもあいまち（無料）で同じ条件のお店を探してみましょう👇'
 // は宣伝感が強く LINE 受信側の反応を下げていたため撤去。
-// 新フッターは `footerBrand = 'まちあい'` の 1 単語のみ。
+// 新フッターは `footerBrand = 'あいまち'` の 1 単語のみ。
 //
 // 本テストは:
-//   [1] footerBrand 定数が宣言され、新仕様の値（"まちあい"）と一致する
+//   [1] footerBrand 定数が宣言され、新仕様の値（"あいまち"）と一致する
 //   [2] buildLineTextForSelections の出力末尾に footerBrand が含まれる
 //   [3] saved_drafts_screen.dart が ShareUtils 経由（リテラル直書きしない）
 //
-// 旧 CTA 文字列の単一所在ガードは「まちあい」がブランド名としてあちこちに
+// 旧 CTA 文字列の単一所在ガードは「あいまち」がブランド名としてあちこちに
 // 出現するため有意な assertion を作れない。撤去のうえ概念ガードに置換。
 
 import 'dart:io';
@@ -20,7 +20,7 @@ import 'package:mannaka/models/scored_restaurant.dart';
 import 'package:mannaka/providers/search_provider.dart';
 import 'package:mannaka/utils/share_utils.dart';
 
-const _expectedFooter = 'まちあい';
+const _expectedFooter = 'あいまち';
 
 Restaurant _restaurant({required String id, required String name}) {
   return Restaurant(
@@ -53,7 +53,7 @@ ScoredRestaurant _scored(Restaurant r) {
 
 void main() {
   group('share_utils.dart — footerBrand 定数の宣言', () {
-    test('static const footerBrand が宣言され、値は "まちあい" である', () {
+    test('static const footerBrand が宣言され、値は "あいまち" である', () {
       const path = 'lib/utils/share_utils.dart';
       final content = File(path).readAsStringSync();
       final decl = RegExp(
@@ -84,7 +84,7 @@ void main() {
           reason: '末尾は App Store URL（改行なし）で終わる。');
       expect(
         text.contains(
-            '\nまちあい で集合場所のまんなかから探したお店です\n${ShareUtils.appStoreUrl}'),
+            '\nあいまち で集合場所のまんなかから探したお店です\n${ShareUtils.appStoreUrl}'),
         isTrue,
         reason: 'selections の文脈付きフッターが末尾に並ぶ。',
       );
@@ -92,12 +92,24 @@ void main() {
   });
 
   group('saved_drafts_screen.dart — フッター文言', () {
-    test('まちあい ブランドを含む説明が書かれており、旧 CTA リテラル直書きは残らない', () {
+    test('あいまち ブランドを ShareUtils 単一ソース経由で含み、旧 CTA リテラル直書きは残らない',
+        () {
       const path = 'lib/screens/saved_drafts_screen.dart';
       final content = File(path).readAsStringSync();
-      expect(content.contains('まちあい'), isTrue);
+      // Cycle 77: フッター文は ShareUtils.selectionsFooterContext に集約。
+      // ブランド名はその単一ソース経由で本文に入る（リテラル直書きしない）。
       expect(
-        content.contains('あなたもまちあい（無料）'),
+        content.contains('ShareUtils.selectionsFooterContext'),
+        isTrue,
+        reason: 'フッター文は ShareUtils.selectionsFooterContext を参照する。',
+      );
+      expect(
+        ShareUtils.selectionsFooterContext.contains('あいまち'),
+        isTrue,
+        reason: '単一ソースのフッター文に あいまち のブランド名が含まれること。',
+      );
+      expect(
+        content.contains('あなたもあいまち（無料）'),
         isFalse,
         reason: '旧 CTA リテラルが残っています。',
       );

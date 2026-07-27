@@ -79,25 +79,26 @@ bool _isSecretsFile(String path) =>
 /// 偽グリーン対策（Cycle 72 / Critic ISSUE-1）:
 ///   Icons.train_rounded / Icons.chevron_right_rounded は
 ///     - ホーム駅タイル（本スライス内）
-///     - よく使う駅タイル（_SectionLabel('よく使う駅') 以降）
 ///     - 末尾の Nav 行（chevron のみ）
 ///   の【複数系統】に存在する。ファイル全体への contains だと、ホーム駅タイルから
-///   両アイコンが消えても よく使う駅側のヒットで PASS してしまう（偽グリーン）。
+///   両アイコンが消えても他系統のヒットで PASS してしまう（偽グリーン）。
 ///   そこでホーム駅タイル区間だけに限定して不変条件を検査する。
+///
+///   ※ 「よく使う駅」機能は simplify リブランド時に撤去済み。区間終端アンカーは
+///   ホーム駅タイル直後の次セクション `_SectionLabel('友だちに教える')` に更新した。
 ///
 /// 区間境界（行番号非依存・テキストアンカー）:
 ///   開始: `onTap: () => _pickHomeStation(context, ref)`（ホーム駅 InkWell の配線。
 ///         AC4-1 が別途担保。method 定義 `_pickHomeStation(BuildContext ...` とは
 ///         シグネチャが異なるため一意）
-///   終了: `_SectionLabel('よく使う駅')`（よく使う駅セクションの開始＝ホーム駅
-///         タイルの直後）
+///   終了: `_SectionLabel('友だちに教える')`（ホーム駅タイル直後の次セクション）
 ///
 /// どちらかのアンカーが無い／順序が逆なら fail()。抽出失敗を PASS にすると
 /// 「区間が取れなかったから空でも合格」という新たな偽グリーンを生むため、
 /// フェイルクローズする。
 String _homeStationTileSlice(String content) {
   const startAnchor = 'onTap: () => _pickHomeStation(context, ref)';
-  const endAnchor = "_SectionLabel('よく使う駅')";
+  const endAnchor = "_SectionLabel('友だちに教える')";
   final start = content.indexOf(startAnchor);
   if (start < 0) {
     fail('ホーム駅タイルの開始アンカー "$startAnchor" が見つかりません。\n'
@@ -106,11 +107,11 @@ String _homeStationTileSlice(String content) {
   }
   final end = content.indexOf(endAnchor, start);
   if (end < 0) {
-    fail('よく使う駅セクションの開始アンカー "$endAnchor" が、ホーム駅タイル開始以降に'
+    fail('次セクションの開始アンカー "$endAnchor" が、ホーム駅タイル開始以降に'
         '見つかりません。\nセクション構成が変わった可能性があります。\n'
         '区間抽出に失敗したまま PASS させると偽グリーンになるため fail します。');
   }
-  // start..end の半開区間がホーム駅タイル。end は よく使う駅側アイコンを含まない。
+  // start..end の半開区間がホーム駅タイル。
   return content.substring(start, end);
 }
 
@@ -273,20 +274,20 @@ void main() {
       );
     });
 
-    test('[AC4-4] ホーム駅タイル区間に train_rounded + chevron_right_rounded がある（よく使う駅 と同形）', () {
+    test('[AC4-4] ホーム駅タイル区間に train_rounded + chevron_right_rounded がある', () {
       final content = _read('lib/screens/settings_screen.dart');
       // 偽グリーン対策: ファイル全体ではなく「ホーム駅タイル区間」だけを検査する。
-      // 全体 contains だと よく使う駅タイル（同アイコン）のヒットで、ホーム駅から
+      // 全体 contains だと末尾 Nav 行（同 chevron）のヒットで、ホーム駅から
       // アイコンが消えても PASS してしまう（Cycle 71 Critic ISSUE-1）。
       final tile = _homeStationTileSlice(content);
       expect(tile.contains('Icons.train_rounded'), isTrue,
           reason: 'ホーム駅タイル区間の電車アイコン（Icons.train_rounded）が失われている。\n'
-              '区間 = onTap(_pickHomeStation) 〜 _SectionLabel(\'よく使う駅\')。\n'
-              'よく使う駅側のアイコンは区間外なので、ここが落ちる＝ホーム駅タイル自体の退行。');
+              '区間 = onTap(_pickHomeStation) 〜 _SectionLabel(\'友だちに教える\')。\n'
+              '区間外のアイコンは対象外なので、ここが落ちる＝ホーム駅タイル自体の退行。');
       expect(tile.contains('Icons.chevron_right_rounded'), isTrue,
           reason: 'ホーム駅タイル区間の chevron（Icons.chevron_right_rounded）が失われている。\n'
-              '区間 = onTap(_pickHomeStation) 〜 _SectionLabel(\'よく使う駅\')。\n'
-              'よく使う駅側／末尾 Nav 行の chevron は区間外なので、ここが落ちる＝ホーム駅タイル自体の退行。');
+              '区間 = onTap(_pickHomeStation) 〜 _SectionLabel(\'友だちに教える\')。\n'
+              '末尾 Nav 行の chevron は区間外なので、ここが落ちる＝ホーム駅タイル自体の退行。');
     });
   });
 }

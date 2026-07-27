@@ -4,7 +4,7 @@ import type { Metadata } from 'next';
 export const metadata: Metadata = {
   title: 'プライバシーポリシー',
   description:
-    'まちあい のプライバシーポリシー。ユーザーが本サービス・iOS アプリを利用する際に取得する情報、利用目的、第三者提供、保管方法について明記しています。',
+    'あいまち のプライバシーポリシー。ユーザーが本サービス・iOS アプリを利用する際に取得する情報、利用目的、第三者提供、保管方法について明記しています。',
 };
 
 export default function PrivacyPage() {
@@ -27,7 +27,7 @@ export default function PrivacyPage() {
 
         <Section title="1. 取得する情報">
           <p>
-            まちあい（Web 版および iOS アプリ、以下「本サービス」）は、サービス提供に必要な以下の情報を取得することがあります。
+            あいまち（Web 版および iOS アプリ、以下「本サービス」）は、サービス提供に必要な以下の情報を取得することがあります。
           </p>
           <ul className="list-disc pl-5 mt-2 space-y-1">
             <li>

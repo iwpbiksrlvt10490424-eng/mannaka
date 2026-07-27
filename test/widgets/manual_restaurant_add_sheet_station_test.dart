@@ -72,7 +72,7 @@ void main() {
         isTrue,
         reason:
             'StationSearchSheet ウィジェットが呼ばれていません。'
-            'お気に入り駅・全駅検索のフォールバックを他画面と共通化するため必須。',
+            '全駅検索のフォールバックを他画面と共通化するため必須。',
       );
       expect(
         RegExp(r'showModalBottomSheet<SelectedStation>').hasMatch(src),

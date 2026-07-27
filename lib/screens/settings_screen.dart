@@ -6,7 +6,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../theme/app_theme.dart';
-import '../providers/favorites_provider.dart';
 import '../providers/profile_provider.dart';
 import '../providers/nav_provider.dart' show navIndexProvider, coachmarkReplayRequestProvider;
 import '../providers/search_provider.dart';
@@ -94,7 +93,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Widget build(BuildContext context) {
     final homeStationIdx = ref.watch(homeStationProvider);
     final homeStationData = ref.watch(homeStationDataProvider);
-    final favorites = ref.watch(favoritesProvider);
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -164,7 +162,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                   color: AppColors.textPrimary,
                                 ),
                                 decoration: const InputDecoration(
-                                  hintText: '例: ゆうこ',
+                                  hintText: '例: あいまち太郎',
                                   hintStyle: TextStyle(
                                     fontSize: 17,
                                     color: AppColors.textTertiary,
@@ -191,7 +189,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                 fontWeight: FontWeight.w700,
                                 color: AppColors.textTertiary)),
                         const SizedBox(height: 2),
-                        // 「よく使う駅」と同じ見た目に統一（円アイコン＋駅名＋chevron）
+                        // 円アイコン＋駅名＋chevron のナビ行スタイル
                         InkWell(
                           onTap: () => _pickHomeStation(context, ref),
                           borderRadius: BorderRadius.circular(10),
@@ -242,139 +240,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
                 const SizedBox(height: 24),
 
-                // 削除済: 「よく使う条件」セクション（デフォルト人数 / よく行くシーン）。
-                // 検索画面で都度選ぶ運用に統一。
-
-                // ─── お気に入りの駅 ────────────────────────────────────
-                _SectionLabel('よく使う駅'),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(16),
-                      boxShadow: AppColors.cardShadow,
-                    ),
-                    child: Column(
-                      children: [
-                        if (favorites.isEmpty)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 16, vertical: 16),
-                            child: Row(
-                              children: [
-                                Text(
-                                  '駅を選ぶときにすぐ選べる候補です（最大3件・自分の出発駅とは別）',
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    color: Colors.grey.shade500,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        // モックアップ準拠 + イラスト性強化:
-                        // 左にピンクの電車アイコン円、駅名（大）、chevron。
-                        // 行タップで削除確認シート。
-                        ...favorites.asMap().entries.map((e) {
-                          final f = e.value;
-                          final isLast = e.key == favorites.length - 1;
-                          return Column(
-                            children: [
-                              InkWell(
-                                onTap: () => _confirmRemoveFavorite(
-                                    context, ref, f),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 14, vertical: 12),
-                                  child: Row(
-                                    children: [
-                                      // 電車アイコン（ピンク円背景）
-                                      Container(
-                                        width: 34,
-                                        height: 34,
-                                        decoration: const BoxDecoration(
-                                          color: AppColors.primaryLight,
-                                          shape: BoxShape.circle,
-                                        ),
-                                        alignment: Alignment.center,
-                                        child: const Icon(
-                                            Icons.train_rounded,
-                                            size: 18,
-                                            color: AppColors.primary),
-                                      ),
-                                      const SizedBox(width: 12),
-                                      Expanded(
-                                        // 他の設定画面の Nav 行と同じデフォルト体に
-                                        // 合わせる（fontSize 15, weight 未指定）。
-                                        child: Text(
-                                          f.stationName,
-                                          style: const TextStyle(
-                                            fontSize: 15,
-                                            color: AppColors.textPrimary,
-                                          ),
-                                        ),
-                                      ),
-                                      Icon(Icons.chevron_right_rounded,
-                                          size: 20,
-                                          color: Colors.grey.shade400),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                              if (!isLast)
-                                const Padding(
-                                  padding: EdgeInsets.only(left: 60),
-                                  child: SizedBox(
-                                    height: 1,
-                                    child: ColoredBox(
-                                        color: Color(0xFFEEEEEE)),
-                                  ),
-                                ),
-                            ],
-                          );
-                        }),
-                        // 3件未満のときだけ「駅を追加」行を表示。上限到達時は
-                        // 画面から消すことでノイズを減らす（カウンター・上限文言も撤去）。
-                        if (favorites.length < 3) ...[
-                          if (favorites.isNotEmpty)
-                            const Padding(
-                              padding: EdgeInsets.only(left: 60),
-                              child: SizedBox(
-                                height: 1,
-                                child: ColoredBox(color: Color(0xFFEEEEEE)),
-                              ),
-                            ),
-                          InkWell(
-                            onTap: () => _addFavoriteStation(context, ref),
-                            child: const Padding(
-                              padding: EdgeInsets.symmetric(
-                                  horizontal: 16, vertical: 14),
-                              child: Row(
-                                children: [
-                                  Icon(Icons.add_rounded,
-                                      size: 18, color: AppColors.primary),
-                                  SizedBox(width: 8),
-                                  Text(
-                                    '駅を追加',
-                                    style: TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w700,
-                                      color: AppColors.primary,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-
-                const SizedBox(height: 24),
-
                 // ─── 友だちに教える ────────────────────────────────────
                 // 順序変更: 使い方 より「友だちに教える」を上位に配置。
                 // マーケ主軸の LINE シェア導線へのアクセスを優先する。
@@ -396,7 +261,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       leading: const LineIcon(size: 28, filled: true),
                       label: 'LINEで紹介する',
                       color: const Color(0xFF06C755),
-                      subtitle: '友達にまちあい を教えよう',
+                      subtitle: '友達にあいまち を教えよう',
                       onTap: () async {
                         // E1: 招待文は ShareUtils.buildInviteFriendsText で
                         // 1 箇所に集約。ホスト名（自分のニックネーム）も差し込み。
@@ -430,7 +295,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         await Share.share(
                           'お店選び、もう迷わない\n\n'
                           'みんなの駅を入れるだけで、全員が行きやすいお店を自動で提案してくれるよ\n\n'
-                          'まちあい（無料）\n${ShareUtils.appStoreUrl}',
+                          'あいまち（無料）\n${ShareUtils.appStoreUrl}',
                           sharePositionOrigin: Rect.fromCenter(
                             center: Offset(
                               size.width / 2,
@@ -493,9 +358,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       label: 'お問い合わせ',
                       color: const Color(0xFF3B82F6),
                       onTap: () => launchUrl(
-                        // subject: 「まちあい お問い合わせ」
+                        // subject: 「あいまち お問い合わせ」
                         Uri.parse(
-                          'mailto:support@mannaka.app?subject=まちあい%20%E3%81%8A%E5%95%8F%E3%81%84%E5%90%88%E3%82%8F%E3%81%9B',
+                          'mailto:support@mannaka.app?subject=あいまち%20%E3%81%8A%E5%95%8F%E3%81%84%E5%90%88%E3%82%8F%E3%81%9B',
                         ),
                         mode: LaunchMode.externalApplication,
                       ),
@@ -505,9 +370,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       label: 'バグ・改善要望を送る',
                       color: const Color(0xFFEF4444),
                       onTap: () => launchUrl(
-                        // subject: 「まちあい 不具合・改善要望」
+                        // subject: 「あいまち 不具合・改善要望」
                         Uri.parse(
-                          'mailto:support@mannaka.app?subject=まちあい%20%E4%B8%8D%E5%85%B7%E5%90%88%E3%83%BB%E6%94%B9%E5%96%84%E8%A6%81%E6%9C%9B',
+                          'mailto:support@mannaka.app?subject=あいまち%20%E4%B8%8D%E5%85%B7%E5%90%88%E3%83%BB%E6%94%B9%E5%96%84%E8%A6%81%E6%9C%9B',
                         ),
                         mode: LaunchMode.externalApplication,
                       ),
@@ -581,7 +446,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     _isNavigating = true;
     HapticFeedback.lightImpact();
     final currentHome = ref.read(homeStationProvider);
-    final favorites = ref.read(favoritesProvider);
     final result = await showModalBottomSheet<SelectedStation>(
       context: context,
       useRootNavigator: true,
@@ -589,7 +453,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       isScrollControlled: true,
       builder: (_) => StationSearchSheet(
         currentIndex: currentHome,
-        favorites: favorites,
       ),
     );
     if (mounted) _isNavigating = false;
@@ -634,112 +497,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       await prefs.setString('home_station_name', result.name);
       await prefs.setDouble('home_station_lat', finalLat);
       await prefs.setDouble('home_station_lng', finalLng);
-    }
-  }
-
-  /// よく使う駅の削除確認シート。
-  /// 行タップで開く（X ボタンを撤去したことに伴う代替導線）。
-  Future<void> _confirmRemoveFavorite(
-      BuildContext context, WidgetRef ref, FavoriteStation f) async {
-    HapticFeedback.lightImpact();
-    await showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 36,
-                height: 4,
-                margin: const EdgeInsets.only(bottom: 16),
-                decoration: BoxDecoration(
-                  color: Colors.grey.shade300,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              Text(
-                '${f.stationName} を「よく使う駅」から外しますか',
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              const SizedBox(height: 16),
-              SizedBox(
-                width: double.infinity,
-                height: 48,
-                child: ElevatedButton(
-                  onPressed: () {
-                    Navigator.pop(ctx);
-                    ref
-                        .read(favoritesProvider.notifier)
-                        .remove(f.stationIndex);
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.red.shade400,
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12)),
-                  ),
-                  child: const Text('外す',
-                      style: TextStyle(
-                          fontSize: 15, fontWeight: FontWeight.w700)),
-                ),
-              ),
-              const SizedBox(height: 8),
-              SizedBox(
-                width: double.infinity,
-                height: 44,
-                child: TextButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  child: Text(
-                    'キャンセル',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.grey.shade600,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Future<void> _addFavoriteStation(
-      BuildContext context, WidgetRef ref) async {
-    HapticFeedback.lightImpact();
-    final favorites = ref.read(favoritesProvider);
-    final result = await showModalBottomSheet<SelectedStation>(
-      context: context,
-      useRootNavigator: true,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (_) => StationSearchSheet(
-        currentIndex: null,
-        favorites: favorites,
-      ),
-    );
-    if (result != null) {
-      if (!context.mounted) return; // await後のref使用ガード（CLAUDE.mdルール）
-      final idx = result.kIndex ?? LocationService.nearestStationIndex(result.lat, result.lng);
-      ref.read(favoritesProvider.notifier).add(FavoriteStation(
-            stationIndex: idx,
-            stationName: result.name,
-            emoji: kStationEmojis[idx],
-          ));
     }
   }
 

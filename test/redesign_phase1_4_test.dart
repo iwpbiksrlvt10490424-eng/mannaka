@@ -287,7 +287,7 @@ void main() {
       final count = RegExp(r'^\s*_Slide\(', multiLine: true)
           .allMatches(src)
           .length;
-      expect(count, 4, reason: 'オンボは まちあい の価値を伝える 4 枚に絞る方針');
+      expect(count, 4, reason: 'オンボは あいまち の価値を伝える 4 枚に絞る方針');
     });
 
     // home_screen.dart は削除済みのためテスト撤去（ホーム画面廃止リデザイン）

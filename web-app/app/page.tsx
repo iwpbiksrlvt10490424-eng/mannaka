@@ -10,7 +10,7 @@ const APP_STORE_URL =
   'https://apps.apple.com/jp/app/aimachi/id6761008332';
 
 export const metadata = {
-  title: 'まちあい — 中間地点で待ち合わせ・集合場所とお店探し',
+  title: 'あいまち — 中間地点で待ち合わせ・集合場所とお店探し',
   description:
     '出発駅をそれぞれ入力するだけで、参加者全員の移動時間が公平になる「中間地点の駅」と、その周辺のおすすめ食事のお店をすぐに提案します。',
 };
@@ -27,11 +27,11 @@ export default function HomePage() {
             事実と乖離するため）を撤去。冒頭から検索 UI に集中させる。 */}
         <section id="search" className="px-5 pt-6 pb-6">
           <div className="max-w-3xl mx-auto">
-            {/* SEO: ページ唯一の H1。ブランド(まちあい)＋カテゴリ(中間地点/待ち合わせ/集合場所)を含める */}
+            {/* SEO: ページ唯一の H1。ブランド(あいまち)＋カテゴリ(中間地点/待ち合わせ/集合場所)を含める */}
             <h1 className="text-2xl sm:text-3xl font-extrabold text-ink mb-2 leading-snug">
               中間地点で待ち合わせ。
               <br className="sm:hidden" />
-              まちあいが集合場所とお店を提案
+              あいまちが集合場所とお店を提案
             </h1>
             <p className="text-sm text-muted mb-5 leading-relaxed">
               参加者の出発駅を入れるだけ。全員の移動時間が公平な「中間地点の駅」と、その周辺の待ち合わせ・集合場所＆食事のお店が見つかります。
@@ -55,7 +55,7 @@ export default function HomePage() {
             <h2 className="text-2xl sm:text-3xl font-extrabold mb-4 leading-snug">
               毎月の集合場所探しを、
               <br className="hidden md:inline" />
-              まちあい に任せませんか
+              あいまち に任せませんか
             </h2>
             <p className="text-white/80 text-sm mb-8 leading-relaxed">
               グループ保存・履歴・LINE 共有・通知など、
@@ -71,7 +71,7 @@ export default function HomePage() {
         <footer className="bg-white px-5 py-8 border-t border-gray-100 text-center text-sm text-muted">
           <nav className="flex flex-wrap justify-center gap-x-6 gap-y-2 mb-4">
             <Link href="/about" className="hover:text-primary">
-              まちあい について
+              あいまち について
             </Link>
             <Link href="/privacy" className="hover:text-primary">
               プライバシーポリシー
@@ -83,7 +83,7 @@ export default function HomePage() {
               お問い合わせ
             </Link>
           </nav>
-          <p>© 2026 まちあい</p>
+          <p>© 2026 あいまち</p>
         </footer>
       </main>
 

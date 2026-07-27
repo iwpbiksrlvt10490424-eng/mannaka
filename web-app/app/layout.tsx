@@ -10,8 +10,8 @@ const GA_ID = process.env.NEXT_PUBLIC_GA_ID;
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: 'まちあい — 中間地点で待ち合わせ・集合場所とお店探し',
-    template: '%s | まちあい',
+    default: 'あいまち — 中間地点で待ち合わせ・集合場所とお店探し',
+    template: '%s | あいまち',
   },
   description:
     '出発駅を入力するだけで、みんなが集まりやすい「中間地点の駅」とその周辺のおすすめ食事のお店を提案します。幹事も参加者も、移動時間が公平な集合場所をすぐ決められます。',
@@ -29,20 +29,20 @@ export const metadata: Metadata = {
     '駅 中間',
     '集まりやすい駅',
   ],
-  authors: [{ name: 'まちあい' }],
-  applicationName: 'まちあい',
+  authors: [{ name: 'あいまち' }],
+  applicationName: 'あいまち',
   openGraph: {
     type: 'website',
     locale: 'ja_JP',
     url: SITE_URL,
-    siteName: 'まちあい',
-    title: 'まちあい — 中間地点で待ち合わせ・集合場所とお店探し',
+    siteName: 'あいまち',
+    title: 'あいまち — 中間地点で待ち合わせ・集合場所とお店探し',
     description:
       '出発駅を入力するだけで、みんなが集まりやすい中間地点の駅と周辺の食事のお店を提案。',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'まちあい — 中間地点で待ち合わせ・集合場所とお店探し',
+    title: 'あいまち — 中間地点で待ち合わせ・集合場所とお店探し',
     description:
       '出発駅を入力するだけで、みんなが集まりやすい中間地点の駅と周辺の食事のお店を提案。',
   },
@@ -57,7 +57,7 @@ export const metadata: Metadata = {
   },
   // iOS Safari の Smart App Banner（App Store 公開済みなので有効）
   appleWebApp: {
-    title: 'まちあい',
+    title: 'あいまち',
     capable: true,
   },
 };
@@ -80,7 +80,7 @@ export default function RootLayout({
     '@graph': [
       {
         '@type': 'WebApplication',
-        name: 'まちあい',
+        name: 'あいまち',
         url: SITE_URL,
         description:
           '出発駅を入力するだけで中間地点の駅と周辺の食事のお店を提案する Web アプリ',
@@ -95,7 +95,7 @@ export default function RootLayout({
       },
       {
         '@type': 'MobileApplication',
-        name: 'まちあい',
+        name: 'あいまち',
         operatingSystem: 'iOS',
         applicationCategory: 'FoodApplication',
         offers: {
@@ -104,17 +104,17 @@ export default function RootLayout({
           priceCurrency: 'JPY',
         },
       },
-      // ブランド実体（まちあい＝旧Aimachi）を Google に認識させ、ブランド検索に効かせる
+      // ブランド実体（あいまち＝旧Aimachi）を Google に認識させ、ブランド検索に効かせる
       {
         '@type': 'Organization',
-        name: 'まちあい',
+        name: 'あいまち',
         alternateName: 'Aimachi',
         url: SITE_URL,
       },
       {
         '@type': 'WebSite',
-        name: 'まちあい',
-        alternateName: ['Aimachi', 'まちあい 中間地点'],
+        name: 'あいまち',
+        alternateName: ['Aimachi', 'あいまち 中間地点'],
         url: SITE_URL,
         inLanguage: 'ja',
       },

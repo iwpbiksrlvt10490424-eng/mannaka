@@ -45,7 +45,7 @@ export default function AppInstallFloater() {
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src="/aimachi-icon.png"
-          alt="まちあい"
+          alt="あいまち"
           className="w-16 h-16 rounded-2xl flex-shrink-0 shadow-sm"
         />
         <div className="flex-1 min-w-0 pr-4">

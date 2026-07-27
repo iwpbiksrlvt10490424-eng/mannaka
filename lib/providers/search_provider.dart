@@ -170,7 +170,7 @@ class SearchState {
   // グループ関係性（おすすめ改善用）
   final String? groupRelation; // 'friends' | 'couple' | 'colleagues' | 'family'
 
-  /// 「Aima を探す」が押せる条件:
+  /// 「集合場所を探す」（検索実行）が押せる条件:
   /// - 全員が駅を入力済（hasStation または stationName があること）
   /// - 1 人以上いる（1 人なら入力済の駅をそのまま集合地点とする）
   bool get canCalculate {
@@ -829,7 +829,7 @@ class SearchNotifier extends Notifier<SearchState> {
       // タブ切替時は数百ms ロード表示が出るが、コスト 75% 削減を優先。
       await NotificationService.recordSearch();
 
-      // Firestoreに検索ログを記録（まちあい指数ランキング用）
+      // Firestoreに検索ログを記録（あいまち指数ランキング用）
       if (results.isNotEmpty) {
         final bestStation = results.first;
         unawaited(AnalyticsService.logSearch(
@@ -1140,6 +1140,8 @@ class SearchNotifier extends Notifier<SearchState> {
     );
   }
 
+  /// 名前リスト（＋任意の駅データ）から参加者を一括復元する。
+  /// 9人上限のハードガードと同名の一意化をデータ層で保証する共通経路。
   Future<void> setParticipantsFromHistory(
     List<String> names, {
     List<String?> stations = const [],
@@ -1147,8 +1149,8 @@ class SearchNotifier extends Notifier<SearchState> {
     List<double?> lats = const [],
     List<double?> lngs = const [],
   }) async {
-    // 上限9人のハードガード。9超過の保存グループ（旧データ・破損・将来仕様変更）
-    // は先頭9件にクランプし、addParticipant と同じ不変条件をデータ層で統一する。
+    // 上限9人のハードガード。9超過（旧データ・破損・将来仕様変更）は
+    // 先頭9件にクランプし、addParticipant と同じ不変条件をデータ層で統一する。
     final clamped =
         names.length > _maxParticipants ? names.take(_maxParticipants).toList() : names;
     // バグ16対応: 同名は " (2)" で一意化（updateParticipantName と同ポリシー）。
@@ -1200,6 +1202,7 @@ class SearchNotifier extends Notifier<SearchState> {
       await _applyHomeStationTo(first.id); // バグ7対応: 座標優先で復元
     }
   }
+
 }
 
 /// Hotpepper と Google Places の検索結果をマージして重複を除去する。

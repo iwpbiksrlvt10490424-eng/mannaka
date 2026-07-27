@@ -1,7 +1,7 @@
 // TDD テスト: ShareUtils.buildReservationLineText
 //
 // 仕様:
-//   Hotpepper で予約 → まちあい に戻る → LINE 共有 のフローで、
+//   Hotpepper で予約 → あいまち に戻る → LINE 共有 のフローで、
 //   LINE 本文に以下を入れる:
 //     1. 「お店を予約しました」のヘッダー
 //     2. お店情報（店名・カテゴリ・最寄り駅・徒歩分）
@@ -32,7 +32,7 @@ void main() {
       );
 
       expect(text, contains('お店を予約しました'),
-          reason: 'ヘッダーで「まちあいで予約した」事実が伝わるべき');
+          reason: 'ヘッダーで「あいまちで予約した」事実が伝わるべき');
       expect(text, isNot(contains('🎉')),
           reason: 'クラッカー絵文字は使わない（過剰演出）');
       expect(text, contains('まんなか食堂'), reason: '店名は必須');
@@ -45,8 +45,8 @@ void main() {
       expect(text, contains('ゆう'), reason: 'チームメンバー名を含める');
       expect(text, contains('たく'), reason: 'チームメンバー名を含める');
       expect(text, contains('maps.google.com'), reason: '地図リンクを含める');
-      expect(text, contains('まちあい'),
-          reason: 'DL 誘導文に まちあい のブランド名が含まれる');
+      expect(text, contains('あいまち'),
+          reason: 'DL 誘導文に あいまち のブランド名が含まれる');
       expect(text, contains('apps.apple.com'),
           reason: 'DL 誘導文に App Store URL が含まれる');
     });
@@ -63,11 +63,11 @@ void main() {
         meetingTime: null,
         groupNames: const [],
       );
-      // 末尾フッターは「まちあい で予約しました」+ URL の 2 行。
-      final brandIdx = text.indexOf('\nまちあい で予約しました\n');
+      // 末尾フッターは「あいまち で予約しました」+ URL の 2 行。
+      final brandIdx = text.indexOf('\nあいまち で予約しました\n');
       final urlIdx = text.indexOf('apps.apple.com');
       expect(brandIdx, greaterThan(0),
-          reason: 'フッターの「まちあい で予約しました」行が存在する');
+          reason: 'フッターの「あいまち で予約しました」行が存在する');
       expect(urlIdx, greaterThan(brandIdx),
           reason: 'App Store URL はフッター行の後ろに置く');
     });

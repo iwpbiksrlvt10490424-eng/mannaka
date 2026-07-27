@@ -1584,7 +1584,7 @@ class _SmallBadge extends StatelessWidget {
 
 // ─── 集合場所カード（Spotlight） ───────────────────────────────────────────────
 //
-// まちあい の中核 UI。検索結果上部に固定表示する「集合駅の納得感」カード。
+// あいまち の中核 UI。検索結果上部に固定表示する「集合駅の納得感」カード。
 // 食べログ / Hotpepper との差別化はここに集約される。
 //
 // 表示要素:
@@ -1594,7 +1594,7 @@ class _SmallBadge extends StatelessWidget {
 //   - 公平さの一言評価（差分から計算）
 //   - 選び方: 「移動時間を公平にする」or「行きやすい駅を優先する」（既定: 公平）
 //
-// 既存の駅ヘッダー（小さい表示）を置き換え、まちあい のアイデンティティを前面に出す。
+// 既存の駅ヘッダー（小さい表示）を置き換え、あいまち のアイデンティティを前面に出す。
 
 class _MeetingPointSpotlightCard extends ConsumerWidget {
   const _MeetingPointSpotlightCard({required this.point});

@@ -4,7 +4,7 @@ import type { Metadata } from 'next';
 export const metadata: Metadata = {
   title: 'お問い合わせ',
   description:
-    'まちあい へのお問い合わせ窓口。ご質問・不具合報告・ご要望・広告掲載・取材依頼等は support@aimachi.jp までご連絡ください。',
+    'あいまち へのお問い合わせ窓口。ご質問・不具合報告・ご要望・広告掲載・取材依頼等は support@aimachi.jp までご連絡ください。',
 };
 
 export default function ContactPage() {
@@ -23,7 +23,7 @@ export default function ContactPage() {
         </h1>
 
         <p className="text-sm text-ink leading-relaxed">
-          まちあい に関するご質問・不具合報告・機能要望・広告掲載・取材依頼などは、下記までメールでお問い合わせください。
+          あいまち に関するご質問・不具合報告・機能要望・広告掲載・取材依頼などは、下記までメールでお問い合わせください。
         </p>
 
         <div className="mt-6 p-5 bg-gray-50 rounded-xl border border-gray-100">

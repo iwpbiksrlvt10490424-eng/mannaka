@@ -8,7 +8,7 @@ const APP_STORE_URL =
 
 /**
  * 画面最上部のスティッキーヘッダ。
- * まちあい ブランド + 中央のキャッチコピー + App Store DL バッジを並べる。
+ * あいまち ブランド + 中央のキャッチコピー + App Store DL バッジを並べる。
  * モバイルでは中央コピーは隠す（横幅都合）。
  */
 export default function AppDownloadHeader() {
@@ -19,12 +19,12 @@ export default function AppDownloadHeader() {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src="/aimachi-icon.png"
-            alt="まちあい"
+            alt="あいまち"
             className="w-9 h-9 rounded-lg"
           />
           <div className="flex flex-col leading-tight">
             <span className="font-extrabold text-ink text-base sm:text-lg">
-              まちあい
+              あいまち
             </span>
             <span className="text-[10px] text-muted">
               中間地点 × 食事のお店検索

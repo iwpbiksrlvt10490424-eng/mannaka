@@ -14,17 +14,22 @@
 //   → キャッシュの read/write が静かに全失敗 ＝ 毎回 Google Places を叩き
 //     API コストが膨らむサイレント故障。
 //
-// 修正方針:
-//   旧 `restaurant_cache` ブロックは温存したまま、同一の許可ポリシー
-//   （read: if true / write: if request.auth != null）を持つ
-//   `restaurant_cache_v2` ブロックを追加する。
-//   diff は restaurant_cache_v2 ブロック追加のみに限定する。
+// 修正方針（Cycle 85 で現行設計へ是正済み）:
+//   稼働コレクションは `restaurant_cache_v3`（service の _collection /
+//   firestore.rules の match パス）であり、本テストは _currentCollectionName()
+//   で稼働名を動的に解決する。失敗時は「稼働コレクションの match ブロックを
+//   firestore.rules に揃える」: read は公開（read: if true）、write は
+//   Cycle 61 の形状硬化（write: if request.auth != null
+//   && request.resource.data.keys().hasOnly(['restaurants','cached_at'])）
+//   に合わせる。legacy `restaurant_cache` は Cycle 80 で `if false` 閉塞済み
+//   のため再開放しない（撤去もしない）。
 //
 // テスト戦略（flutter_test のみ・静的解析）:
-//   1. firestore.rules に `/restaurant_cache_v2/` パスが定義されている
-//   2. restaurant_cache_v2 ブロックが旧 restaurant_cache と同一許可ポリシー
+//   1. firestore.rules に稼働コレクション（v3）のパスが定義されている
+//   2. 稼働コレクションブロックが read 公開・write 認証必須
 //      （read: if true / write: if request.auth != null）
-//   3. 旧 restaurant_cache ブロックが温存されている（リグレッション凍結）
+//   3. legacy restaurant_cache ブロックは温存しつつ Cycle 80 で `if false`
+//      閉塞済み（パス温存の凍結。read 公開は撤廃）
 //   4. rules / service / searchCache.ts の三者でコレクション名が一致
 //      （リネーム漏れ再発防止）
 
@@ -68,28 +73,32 @@ void main() {
       expect(
         hasV2Path,
         isTrue,
-        reason: '`firestore.rules` に `restaurant_cache_v2` のパス定義がありません。\n'
+        reason: '`firestore.rules` に稼働コレクション '
+            '`${_currentCollectionName()}` のパス定義がありません。\n'
             '\n'
             '問題: RestaurantCacheService と searchCache.ts は\n'
-            '      `restaurant_cache_v2` を読み書きするが、rules には旧\n'
-            '      `restaurant_cache` しか無い。Firestore はセグメント完全一致\n'
-            '      で評価するため `_v2` は明示ルールにマッチせず、デフォルト\n'
+            '      `${_currentCollectionName()}` を読み書きするが、rules に\n'
+            '      その match ブロックが無い。Firestore はセグメント完全一致\n'
+            '      で評価するため明示ルールにマッチせず、デフォルト\n'
             '      `allow read, write: if false` に落ちて全拒否になる。\n'
             '      → キャッシュ全失敗で毎回 Google Places を叩き API コスト増。\n'
             '\n'
-            '修正: 旧 restaurant_cache ブロックは温存したまま、以下を追加:\n'
-            '  match /restaurant_cache_v2/{document=**} {\n'
-            '    allow read: if true;\n'
-            '    allow write: if request.auth != null;\n'
-            '  }\n'
+            '修正: 稼働コレクションの match ブロックを firestore.rules に揃える。\n'
+            '  read は公開、write は Cycle 61 の形状硬化に合わせる:\n'
+            '    read: if true\n'
+            '    write: if request.auth != null\n'
+            "         && request.resource.data.keys()\n"
+            "              .hasOnly(['restaurants','cached_at'])\n"
+            '  ※legacy `restaurant_cache` は Cycle 80 で `if false` 閉塞済み。\n'
+            '    再開放しない（撤去もしない）。\n'
             '\n'
             '現在の firestore.rules:\n$rulesContent',
       );
     });
 
     test(
-        'restaurant_cache_v2 ブロックが read 公開・write 認証必須のとき '
-        '旧 restaurant_cache と同一の許可ポリシーになる', () {
+        '稼働コレクションブロックが read 公開・write 認証必須のとき '
+        'キャッシュ read/write が正しく許可される', () {
       final v2Block = extractMatchBlock(rulesContent, _currentCollectionName());
 
       expect(
@@ -104,11 +113,10 @@ void main() {
       expect(
         v2Block!.contains('allow read: if true'),
         isTrue,
-        reason: 'restaurant_cache_v2 ブロックに `allow read: if true` が'
+        reason: '稼働コレクションブロックに `allow read: if true` が'
             'ありません。\n'
-            'キャッシュは公開情報であり、旧 restaurant_cache と同じく\n'
-            'read を公開する必要があります（read 不可だとキャッシュヒット\n'
-            'しなくなり API コストが増える）。\n'
+            'キャッシュは公開情報であり read を公開する必要があります\n'
+            '（read 不可だとキャッシュヒットしなくなり API コストが増える）。\n'
             '\n'
             'v2 ブロックの内容:\n$v2Block',
       );
@@ -117,10 +125,10 @@ void main() {
       expect(
         v2Block.contains('allow write: if request.auth != null'),
         isTrue,
-        reason: 'restaurant_cache_v2 ブロックに '
+        reason: '稼働コレクションブロックに '
             '`allow write: if request.auth != null` がありません。\n'
-            '旧 restaurant_cache と同一の書き込みポリシー（認証ユーザーのみ）\n'
-            'に揃える必要があります。\n'
+            '書き込みは認証ユーザーのみに限定する必要があります\n'
+            '（Cycle 61 の形状硬化と整合）。\n'
             '\n'
             'v2 ブロックの内容:\n$v2Block',
       );
@@ -128,7 +136,7 @@ void main() {
 
     test(
         '旧 restaurant_cache ブロックが温存されているとき '
-        '既存キャッシュ資産が読み取り不能にならない（リグレッション凍結）', () {
+        '閉塞の意図が rules 上で明示され続ける（パス温存の凍結）', () {
       // セグメント完全一致のトークン `/restaurant_cache/`（末尾スラッシュ）は
       // `restaurant_cache_v2` にはマッチしない。
       final hasLegacyPath = rulesContent.contains('/restaurant_cache/');
@@ -139,25 +147,31 @@ void main() {
         reason: '旧 `restaurant_cache` のパス定義が firestore.rules から'
             '消えています。\n'
             '\n'
-            '問題: 旧 restaurant_cache には移行前の Photo URL 等の資産が\n'
-            '      残っており、ブロックを削除すると read がデフォルト deny に\n'
-            '      落ちて既存キャッシュが読めなくなる。v2 追加は「追加のみ」で\n'
-            '      旧ブロックを消してはならない。\n'
+            'Cycle 80 で旧ブロックは `if false` 閉塞済みだが、撤去はしない。\n'
+            'ブロックを残すことで「この legacy は意図的に全拒否」と rules 上で\n'
+            '明示し、将来の名前衝突・パスパラメータ評価での意図せぬ復活を防ぐ。\n'
             '\n'
             '現在の firestore.rules:\n$rulesContent',
       );
 
+      // Cycle 80 で方針転換: 旧 restaurant_cache は死蔵コレクション
+      // （lib/・functions/src/ に裸参照 0 件）であり、公開 read（旧 Photo URL =
+      // 課金経路の全公開）+ 無検証 write（汚染出口）を残す価値が無い。
+      // よって Cycle 54 時点の「read: if true 温存」方針を改め、`if false` 閉塞へ
+      // 転換する。詳細な閉塞ガードは
+      // firestore_rules_legacy_restaurant_cache_closure_cycle80_test.dart。
       final legacyBlock = extractMatchBlock(rulesContent, 'restaurant_cache');
       expect(
         legacyBlock,
         isNotNull,
         reason: '旧 restaurant_cache の match ブロックが抽出できません。',
       );
+      final legacyNormalized = normalizeWhitespace(legacyBlock!);
       expect(
-        legacyBlock!.contains('allow read: if true'),
-        isTrue,
-        reason: '旧 restaurant_cache の read 公開ポリシーが変更されています。\n'
-            'リグレッション: v2 追加で旧ブロックを壊してはいけません。\n'
+        legacyNormalized.contains('allow read: if true'),
+        isFalse,
+        reason: '旧 restaurant_cache に公開 read が残存しています。\n'
+            'Cycle 80 で死蔵 legacy は `if false` 閉塞する方針へ転換済み。\n'
             '\n'
             '旧ブロックの内容:\n$legacyBlock',
       );
